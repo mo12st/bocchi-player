@@ -33,9 +33,9 @@ for cycle in 1 2 3 4 5 6; do
   adb shell am force-stop $P
   adb push /tmp/onboarding.xml /data/local/tmp/onboarding.xml >/dev/null 2>&1
   adb shell "run-as $P mkdir -p shared_prefs" >/dev/null 2>&1
-  adb shell "run-as $P sh -c 'cat /data/local/tmp/onboarding.xml > shared_prefs/bitchord_settings.xml'" >/dev/null 2>&1
+  adb shell "run-as $P sh -c 'cat /data/local/tmp/onboarding.xml > shared_prefs/bocchi_settings.xml'" >/dev/null 2>&1
   adb logcat -c
-  adb shell am start -n $P/com.music.bitchord.MainActivity >/dev/null
+  adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null
   echo "--- cycle $cycle ---" >> shots/stress_timeline.txt
   died=0
   for t in $(seq 1 18); do

@@ -116,13 +116,13 @@ mark_onboarding_done() {
 XML
   adb push /tmp/onboarding.xml /data/local/tmp/onboarding.xml >/dev/null 2>&1 || return 1
   adb shell "run-as $P mkdir -p shared_prefs" >/dev/null 2>&1 || return 1
-  adb shell "run-as $P sh -c 'cat /data/local/tmp/onboarding.xml > shared_prefs/bitchord_settings.xml'" >/dev/null 2>&1 || return 1
-  adb shell "run-as $P cat shared_prefs/bitchord_settings.xml" 2>/dev/null | grep -q onboarding_complete
+  adb shell "run-as $P sh -c 'cat /data/local/tmp/onboarding.xml > shared_prefs/bocchi_settings.xml'" >/dev/null 2>&1 || return 1
+  adb shell "run-as $P cat shared_prefs/bocchi_settings.xml" 2>/dev/null | grep -q onboarding_complete
 }
 
 mark_onboarding_done && echo "onboarding: pref set" > shots/onboarding.txt || echo "onboarding: pref failed" > shots/onboarding.txt
 
-adb shell am start -n $P/com.music.bitchord.MainActivity
+adb shell am start -n $P/com.bocchi.player.MainActivity
 sleep 22
 adb exec-out screencap -p > shots/01_first_launch.png
 adb shell uiautomator dump /sdcard/ui1.xml; adb pull /sdcard/ui1.xml shots/ui1.xml || true
@@ -210,7 +210,7 @@ adb logcat -d | grep -E "FATAL|Process com.bocchi|has died|lowmemorykiller|Killi
 # open Now Playing there too. The track titles stay Latin, so the same tap
 # works in either locale.
 adb shell "cmd locale set-app-locales $P --locales ar-EG" || adb shell "settings put system system_locales ar-EG" || true
-adb shell am force-stop $P; adb shell am start -n $P/com.music.bitchord.MainActivity; sleep 22
+adb shell am force-stop $P; adb shell am start -n $P/com.bocchi.player.MainActivity; sleep 22
 adb exec-out screencap -p > shots/04_arabic_home.png
 adb shell uiautomator dump /sdcard/ui_ar.xml; adb pull /sdcard/ui_ar.xml shots/ui_arabic_home.xml || true
 tap_mini_player "Afterglow" || true
@@ -240,7 +240,7 @@ cat /tmp/ping.txt >> shots/airplane_network.txt || true
 
 adb shell am force-stop $P
 adb logcat -c
-adb shell am start -n $P/com.music.bitchord.MainActivity
+adb shell am start -n $P/com.bocchi.player.MainActivity
 sleep 26
 adb exec-out screencap -p > shots/10_airplane_launch.png
 adb shell uiautomator dump /sdcard/ui10.xml; adb pull /sdcard/ui10.xml shots/ui_airplane_launch.xml || true
@@ -269,7 +269,12 @@ adb logcat -d | grep -iE "LyricsTranslation|UnknownHost|Unable to resolve" | tai
 # A crash, or a network call that threw while there was no network, fails the run.
 adb logcat -d -s AndroidRuntime:E > shots/airplane_crash.txt || true
 adb logcat -d | grep -iE "UnknownHostException|ConnectException|SocketTimeout|No address associated|Unable to resolve host" | head -20 > shots/airplane_network_errors.txt || true
+# Privacy check: every host the app tried to resolve while offline, and any log line that names a BitChord host.
+adb logcat -d | grep -ioE "(resolve host|UnknownHostException:)[^a-z0-9]*[a-z0-9._-]+\.[a-z]{2,}" | sed -E 's/.*[^a-z0-9._-]([a-z0-9._-]+\.[a-z]{2,})$/\1/I' | sort | uniq -c | sort -rn > shots/hosts_attempted.txt || true
+adb logcat -d | grep -iE "kushagrasingh|bitchord|onrender\.com" > shots/bocchi_host_hits.txt || true
+echo "bocchi_host_hits_lines=$(wc -l < shots/bocchi_host_hits.txt)" >> shots/airplane_summary.txt
 adb logcat -d | grep -iE "ANR in $P|FATAL EXCEPTION" | head -5 > shots/airplane_anr.txt || true
 wc -c shots/airplane_crash.txt shots/airplane_network_errors.txt shots/airplane_anr.txt > shots/airplane_summary.txt
+echo "bocchi_host_hits_lines=$(wc -l < shots/bocchi_host_hits.txt)" >> shots/airplane_summary.txt
 cat shots/airplane_playback.txt >> shots/airplane_summary.txt
 ls -la shots

@@ -1,3 +1,7 @@
+## Next release cleanup (main, 13:32)
+- Delete the Listen Together source (compiled but unreachable now: no UI, no server, init is a no-op). Do not do it this release.
+- Final release must attach the Automix model files named model_<file> (see AutomixModels.RELEASE_URL, now mo12st/bocchi-player releases). Confirm the download after publishing.
+
 # Bocchi backlog — what Mostafa asked for, in his order
 
 ## FINAL STEP, after everything else (main, 13:04). Not before.

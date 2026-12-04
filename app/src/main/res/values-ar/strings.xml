@@ -219,7 +219,7 @@
     <string name="widget_previous">السابق</string>
     <string name="widget_artwork">غلاف الألبوم</string>
     <string name="widget_nothing_played">لسه ماشغلتش حاجة</string>
-    <string name="widget_open_bitchord">افتح بوتشي</string>
+    <string name="widget_open_bocchi">افتح بوتشي</string>
     <string name="widget_preview_title">اسم الأغنية</string>
     <string name="widget_preview_artist">الفنان</string>
     <string name="widget_pill_label">بيشتغل دلوقتي 4×1</string>
@@ -570,7 +570,7 @@
     <string name="shared_link">رابط متشارك</string>
     <string name="opened_file">ملف مفتوح</string>
     <string name="radio_started">راديو %1$s بدأ</string>
-    <string name="saved_to_bitchord_folder">اتحفظ في Music/Bocchi</string>
+    <string name="saved_to_bocchi_folder">اتحفظ في Music/Bocchi</string>
     <string name="nothing_downloading">مفيش حاجة بتتنزّل</string>
     <string name="nothing_to_explore">مفيش حاجة تستكشفها دلوقتي</string>
     <string name="no_youtube_music_results">مفيش نتايج من YouTube Music</string>
@@ -1029,7 +1029,7 @@
     </plurals>
     <string name="no_local_albums">مفيش حاجة هنا تابعة لألبوم أو قائمة لسه. نزّل ألبوم أو قائمة كاملة وهتظهر هنا.</string>
     <string name="play_your_replay">شغّل الـ Replay بتاعك</string>
-    <string name="counted_on_device_with_bitchord">اتحسب على الجهاز ده بواسطة بوتشي</string>
+    <string name="counted_on_device_with_bocchi">اتحسب على الجهاز ده بواسطة بوتشي</string>
     <string name="this_month">الشهر ده</string>
     <string name="replay_this_week">الأسبوع ده</string>
     <string name="replay_period_weekly">أسبوعي</string>

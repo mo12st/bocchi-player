@@ -30,12 +30,12 @@
 
 #include "iso_packet_policy.h"
 
-using bitchord::usb::IsoPacketView;
-using bitchord::usb::packetCompleted;
-using bitchord::usb::packetMusicBytes;
-using bitchord::usb::packetShort;
-using bitchord::usb::packetUnsentLength;
-using bitchord::usb::packetUnsentOffset;
+using bocchi::usb::IsoPacketView;
+using bocchi::usb::packetCompleted;
+using bocchi::usb::packetMusicBytes;
+using bocchi::usb::packetShort;
+using bocchi::usb::packetUnsentLength;
+using bocchi::usb::packetUnsentOffset;
 
 #include <algorithm>
 #include <chrono>
@@ -614,7 +614,7 @@ std::vector<Candidate> decode(const jint *v, jsize length) {
 }
 } // namespace
 
-#define JNI_USB(name) Java_com_music_bitchord_playback_audio_bitperfect_usb_UsbDirectNative_##name
+#define JNI_USB(name) Java_com_bocchi_player_playback_audio_bitperfect_usb_UsbDirectNative_##name
 
 extern "C" {
 JNIEXPORT jlong JNICALL JNI_USB(open)(JNIEnv *env, jobject, jint fd, jintArray candidates) {

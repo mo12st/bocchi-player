@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_greeting">موسيقتك، على موبايلك</string>
+    <string name="home_source_local">المحلي</string>
+    <string name="home_source_spotify">سبوتيفاي</string>
+    <string name="home_source_youtube">يوتيوب ميوزيك</string>
+    <string name="eight_d_chip">8D</string>
+    <string name="eight_d_title">صوت 8D</string>
+    <string name="eight_d_subtitle">الصوت بيلف حوالين دماغك. أحسن حاجة بالهيدفون.</string>
+    <string name="eight_d_off">مقفول</string>
+    <string name="eight_d_outside">برة</string>
+    <string name="eight_d_around">حوالين</string>
+    <string name="eight_d_behind">ورا</string>
+    <string name="eight_d_ear">جوه ودنك</string>
+    <string name="eight_d_surround">محيط</string>
+    <string name="home_source_change">غيّر مصدر الموسيقى</string>
+    <string name="lyrics_translation_offline">الترجمة محتاجة إنترنت. هتشتغل أول ما الشبكة ترجع.</string>
+    <string name="translate_lyrics">ترجمة الكلمات</string>
+    <string name="translating_lyrics_to">بنترجم الكلمات إلى %1$s…</string>
+    <string name="lyrics_translated_to">الكلمات مترجمة إلى %1$s</string>
+    <string name="lyrics_already_in_language">الكلمات أصلاً بـ%1$s</string>
+    <string name="lyrics_translation_unavailable">مش قادرين نترجم الكلمات دي دلوقتي</string>
+    <string name="lyrics_translation_failed">الترجمة مش متاحة للكلمات دي</string>
+    <string name="sound_chip">الصوت</string>
+    <string name="home_continue_title">كمّل اللي كنت بتسمعه</string>
+    <string name="top_picks_for_you">مختاراتك</string>
+    <string name="show_all">عرض الكل</string>
+    <string name="find_your_mood">اختار مزاجك</string>
+    <string name="mood_energy">طاقة</string>
+    <string name="mood_energy_line">تراكات سريعة تخلّيك في الحركة.</string>
+    <string name="mood_relax">استرخاء</string>
+    <string name="mood_relax_line">صوت هادي يبطّأ الدنيا شوية.</string>
+    <string name="mood_feeling_blue">مزاج زعلان</string>
+    <string name="mood_feeling_blue_line">أغاني حزينة لما تحتاجها.</string>
+    <string name="mood_feel_good">مزاج حلو</string>
+    <string name="mood_feel_good_line">أغاني مبسوطة ترفع يومك.</string>
+    <string name="mood_focus">تركيز</string>
+    <string name="mood_focus_line">موسيقى ثابتة تخلّيك في المود.</string>
+    <string name="mood_heartbreak">انكسار</string>
+    <string name="mood_heartbreak_line">أغاني الفراق، دمعة كل مرة.</string>
+    <string name="mood_love">حب</string>
+    <string name="mood_love_line">أغاني رومانسية للحظة.</string>
+    <string name="sign_in_youtube_music">سجّل دخول يوتيوب ميوزيك</string>
+    <string name="sign_in_with_google">سجّل دخول بجوجل</string>
+    <string name="library_sign_in_description">سجّل دخول بحساب جوجل عشان تشوف أغانيك المحفوظة وقوائم التشغيل.</string>
+    <string name="personalized_recommendations">اقتراحات مخصصة ليك</string>
+    <string name="playing_from">بيتشغل من %1$s</string>
+    <string name="this_phone">الموبايل ده</string>
+    <string name="no_lyrics_for_track">مفيش كلمات للأغنية دي</string>
+    <string name="lyrics_not_available">الكلمات مش متاحة</string>
+    <string name="now_playing">بيتشغل دلوقتي</string>
+    <string name="open_lyrics">الكلمات</string>
+    <string name="queue">قائمة الانتظار</string>
+    <string name="up_next">بعد كده</string>
+    <string name="more">المزيد</string>
+    <string-array name="lyrics_loading_lines">
+        <item>بنجيب الكلمات</item>
+        <item>بندوّر على الكلام</item>
+        <item>بنجهّز الكوبليهات</item>
+        <item>الكلمات بتوصل</item>
+        <item>بنشوف ورقة الكلمات</item>
+        <item>بندوّر في الدفتر</item>
+        <item>بنظبّط الكلمات</item>
+        <item>الكلام في السكة</item>
+        <item>بنشوف الأرشيف</item>
+        <item>بنلاقي الكلام الصح</item>
+        <item>الكلمات بتتجمع</item>
+        <item>قربنا نلاقي الكلام</item>
+    </string-array>
+    <string name="your_replay">الريكاب بتاعك</string>
+    <string name="replay_subtitle">أكتر أغانيك وفنانينك وألبوماتك</string>
+</resources>

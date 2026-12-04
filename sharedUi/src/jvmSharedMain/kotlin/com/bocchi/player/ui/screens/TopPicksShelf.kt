@@ -1569,13 +1569,17 @@ internal fun FindYourMoodShelf(onClick: (TopPickMood, String) -> Unit, onShowAll
             // its edge. The slice cut the tile's own name in half ("Feeling
             // B"), which read as an overflow rather than as a row to swipe.
             val tileWidth = (maxWidth - PAGE_GUTTER * 2 - gap) / 2f
+            // Pages of two. The next page starts a full gutter past the edge,
+            // so nothing of it shows until the row is swiped.
             ShelfRow(
                 contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-                horizontalArrangement = Arrangement.spacedBy(gap),
+                horizontalArrangement = Arrangement.spacedBy(PAGE_GUTTER),
                 state = rowState,
             ) {
-                items(TopPickMood.entries.filter { it.isCoreMood }, key = { it.name }) { mood ->
-                    MoodTile(mood, onClick, Modifier.width(tileWidth))
+                items(TopPickMood.entries.filter { it.isCoreMood }.chunked(2), key = { page -> page.first().name }) { page ->
+                    androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                        page.forEach { mood -> MoodTile(mood, onClick, Modifier.width(tileWidth)) }
+                    }
                 }
             }
         }

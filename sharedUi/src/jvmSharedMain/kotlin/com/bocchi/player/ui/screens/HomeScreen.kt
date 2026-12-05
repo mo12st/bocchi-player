@@ -73,6 +73,9 @@ import androidx.compose.material.icons.rounded.Storage
 import com.bocchi.player.ui.icons.BocchiIcons
 import androidx.compose.material.icons.rounded.PlayArrow
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import com.bocchi.player.ui.graphics.artworkBarTrim
 import com.bocchi.player.data.model.CARD_ART_PX
 import com.bocchi.player.data.model.HOME_SOURCE_LOCAL
 import com.bocchi.player.data.model.HOME_SOURCE_MIXED
@@ -105,8 +108,15 @@ import com.bocchi.player.ui.components.trackColumnWidth
 import com.bocchi.player.ui.player.MeshGradientBackground
 import com.bocchi.player.ui.player.MeshPalette
 
-/** How far the Listen now heading and feed sit above the shared top inset. */
-private val HOME_TITLE_LIFT = 28.dp
+/**
+ * How far the Listen now heading and feed sit above the shared top inset.
+ *
+ * Deep enough that the wordmark row lands on the same band as the top bar's
+ * floating account circle, so the avatar no longer sits alone on a row of its
+ * own above the page — the two read as one header and the feed starts that
+ * much higher.
+ */
+private val HOME_TITLE_LIFT = 52.dp
 
 private const val RECENTS_TITLE = "Recents"
 private const val RECENT_TRACKS_PER_COLUMN = 4
@@ -525,92 +535,100 @@ private fun HomeTitle(
         else -> stringResource(Res.string.home_source_local)
     }
     Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)) {
-        // The wordmark, and the year story's button right after it when there
-        // is a year to tell. Sized off the wordmark so the two keep their
-        // proportion under the system font scale.
-        Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f, fill = false)) {
-        DropdownMenu(expanded = pickSource, onDismissRequest = { pickSource = false }) {
-            SourceMenuItem(stringResource(Res.string.home_source_local), homeSource == HOME_SOURCE_LOCAL) {
-                pickSource = false
-                onHomeSourceChange(HOME_SOURCE_LOCAL)
+        // One row: the ring (source picker), the wordmark on a single line that
+        // shrinks to fit rather than wrapping mid-word, and the Replay pill at
+        // the end. The greeting and the source name sit on their own line below,
+        // where there is room for both in either language. The ring is smaller
+        // than it was so the wordmark gets the width.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                // The account circle floats at the bar's trailing end, over
+                // this same band. Reserve its width so the wordmark and the
+                // year pill never run underneath it — in either direction,
+                // since it is the layout's end, not the reader's.
+                .padding(end = AVATAR_ROOM),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box {
+                Icon(
+                    painter = painterResource(Res.drawable.ic_logo),
+                    contentDescription = stringResource(Res.string.home_source_change),
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable { pickSource = true }
+                        .height(logoHeight * 1.1f)
+                        .aspectRatio(LOGO_ASPECT),
+                )
+                DropdownMenu(expanded = pickSource, onDismissRequest = { pickSource = false }) {
+                    SourceMenuItem(stringResource(Res.string.home_source_local), homeSource == HOME_SOURCE_LOCAL) {
+                        pickSource = false
+                        onHomeSourceChange(HOME_SOURCE_LOCAL)
+                    }
+                    SourceMenuItem(stringResource(Res.string.home_source_spotify), homeSource == HOME_SOURCE_SPOTIFY) {
+                        pickSource = false
+                        onHomeSourceChange(HOME_SOURCE_SPOTIFY)
+                    }
+                    SourceMenuItem(stringResource(Res.string.home_source_youtube), homeSource == HOME_SOURCE_YOUTUBE) {
+                        pickSource = false
+                        onHomeSourceChange(HOME_SOURCE_YOUTUBE)
+                    }
+                    SourceMenuItem(stringResource(Res.string.home_source_mixed), homeSource == HOME_SOURCE_MIXED) {
+                        pickSource = false
+                        onHomeSourceChange(HOME_SOURCE_MIXED)
+                    }
+                }
             }
-            SourceMenuItem(stringResource(Res.string.home_source_spotify), homeSource == HOME_SOURCE_SPOTIFY) {
-                pickSource = false
-                onHomeSourceChange(HOME_SOURCE_SPOTIFY)
-            }
-            SourceMenuItem(stringResource(Res.string.home_source_youtube), homeSource == HOME_SOURCE_YOUTUBE) {
-                pickSource = false
-                onHomeSourceChange(HOME_SOURCE_YOUTUBE)
-            }
-            SourceMenuItem(stringResource(Res.string.home_source_mixed), homeSource == HOME_SOURCE_MIXED) {
-                pickSource = false
-                onHomeSourceChange(HOME_SOURCE_MIXED)
+            Spacer(Modifier.width(12.dp))
+            OneLineTitle(
+                text = stringResource(Res.string.brand_name),
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+            if (replayYear != null) {
+                Spacer(Modifier.width(10.dp))
+                ReplayYearButton(replayYear, height = logoHeight * 1.1f)
             }
         }
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(12.dp))
                 .clickable { pickSource = true }
-                .padding(end = 8.dp, bottom = 6.dp),
+                .padding(top = 4.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Gives way first when the line is tight, so the source name
+            // beside it is never the thing that gets split mid-word.
+            Text(
+                text = stringResource(Res.string.home_greeting),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = "·",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = sourceLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                softWrap = false,
+            )
             Icon(
-                painter = painterResource(Res.drawable.ic_logo),
+                imageVector = Icons.Rounded.ArrowDropDown,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .height(logoHeight * 1.5f)
-                    .aspectRatio(LOGO_ASPECT),
+                modifier = Modifier.size(18.dp),
             )
-            Spacer(Modifier.width(8.dp))
-            Column(Modifier.weight(1f, fill = false)) {
-                Text(
-                    text = stringResource(Res.string.brand_name),
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    // Gives way first when the line is tight, so the source name
-                    // beside it is never the thing that gets split mid-word.
-                    Text(
-                        text = stringResource(Res.string.home_greeting),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "·",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = sourceLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        maxLines = 1,
-                        softWrap = false,
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.ArrowDropDown,
-                        contentDescription = stringResource(Res.string.home_source_change),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
-        }
-        // The Replay pill sits right after the wordmark block, a slot any
-        // other pill can take. It shows only when there is a story to open.
-        if (replayYear != null) {
-            Spacer(Modifier.width(10.dp))
-            ReplayYearButton(replayYear, height = logoHeight * 1.2f)
-        }
         }
         // "Listen now" is hidden for now; the wordmark above stays.
         // Text(
@@ -622,6 +640,30 @@ private fun HomeTitle(
 }
 
 /**
+ * One line of heading text that shrinks until it fits its width, instead of
+ * wrapping mid-word when a neighbour or a large system font leaves it too little.
+ */
+@Composable
+private fun OneLineTitle(
+    text: String,
+    style: androidx.compose.ui.text.TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    var scale by remember(text, style.fontSize) { mutableStateOf(1f) }
+    Text(
+        text = text,
+        style = style.copy(fontSize = style.fontSize * scale),
+        color = color,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
+        onTextLayout = { result -> if (result.didOverflowWidth && scale > 0.5f) scale *= 0.92f },
+        modifier = modifier,
+    )
+}
+
+/**
  * Home's "continue listening" banner: the last thing played, at full width.
  *
  * Artwork on the left at the size of a list row's, the words beside it, and a
@@ -630,34 +672,48 @@ private fun HomeTitle(
  */
 @Composable
 private fun ContinueListeningBanner(item: ShelfItem, onClick: (ShelfItem) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER).padding(bottom = 10.dp)) {
+    val context = LocalPlatformContext.current
+    // Video thumbnails carry their own letterbox bars inside the frame; a crop
+    // alone keeps them, so the bars are trimmed before the square crop is drawn.
+    val trim = remember { artworkBarTrim() }
+    Column(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER).padding(bottom = 12.dp)) {
         Text(
             text = stringResource(Res.string.home_continue_title),
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 6.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(bottom = 8.dp),
         )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .clickable { onClick(item) }
-                .padding(10.dp),
+                .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Square, and cropped to fill it: the same corner radius the card
+            // uses, one step smaller, so the two read as one shape.
             AsyncImage(
-                model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+                model = ImageRequest.Builder(context)
+                    .data(item.thumbnailUrl.artworkAt(CARD_ART_PX))
+                    .apply { trim?.let { transformations(it) } }
+                    .build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .thumbnailBorder(RoundedCornerShape(14.dp))
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .thumbnailBorder(RoundedCornerShape(12.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center,
+            ) {
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.titleMedium,
@@ -665,15 +721,20 @@ private fun ContinueListeningBanner(item: ShelfItem, onClick: (ShelfItem) -> Uni
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = item.subtitle.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                val subtitle = item.subtitle.orEmpty()
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
+            // Centred against the cover, not stretched by the text block, so
+            // the disc keeps its circle at any font size.
             Box(
                 Modifier
                     .size(44.dp)
@@ -769,6 +830,9 @@ private fun SourceMenuItem(label: String, selected: Boolean, onClick: () -> Unit
         onClick = onClick,
     )
 }
+
+/** Room kept clear at the header's trailing end for the top bar's account circle. */
+private val AVATAR_ROOM = 52.dp
 
 /** The wordmark's height against the heading's font size. */
 private const val LOGO_TO_FONT = 0.9f

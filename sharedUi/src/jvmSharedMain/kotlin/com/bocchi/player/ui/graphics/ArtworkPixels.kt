@@ -3,6 +3,7 @@ package com.bocchi.player.ui.graphics
 import androidx.compose.ui.graphics.ImageBitmap
 import coil3.Image
 import coil3.request.ImageRequest
+import coil3.transform.Transformation
 
 /**
  * Pixel access to artwork, for the backdrops and palettes that read covers back
@@ -33,3 +34,13 @@ class Swatch(val rgb: Int, val population: Int)
  * unless [clearFilters].
  */
 expect fun paletteSwatches(image: ImageBitmap, maxColors: Int, clearFilters: Boolean): List<Swatch>
+
+/**
+ * Trims the letterbox bars a video thumbnail carries inside its own frame.
+ *
+ * A square crop cannot remove them: they are part of the picture, so cropping
+ * to fill a square keeps the bars and throws away the sides instead. This
+ * measures them off the edges and cuts them away first. Null where the
+ * platform does not trim, in which case callers draw the artwork as it comes.
+ */
+expect fun artworkBarTrim(): Transformation?

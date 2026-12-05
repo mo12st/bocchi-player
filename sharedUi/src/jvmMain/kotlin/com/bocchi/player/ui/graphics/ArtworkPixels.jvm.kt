@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.asComposeImageBitmap
 import coil3.Image
 import coil3.request.ImageRequest
 import coil3.toBitmap
+import coil3.transform.Transformation
 import org.jetbrains.skia.Bitmap
 import org.jetbrains.skia.ColorAlphaType
 import org.jetbrains.skia.ColorType
@@ -30,3 +31,7 @@ actual fun imageBitmapOf(pixels: IntArray, width: Int, height: Int): ImageBitmap
 
 actual fun paletteSwatches(image: ImageBitmap, maxColors: Int, clearFilters: Boolean): List<Swatch> =
     PaletteQuantizer.swatches(image, maxColors, clearFilters)
+
+// The desktop draws its covers in their own frames; nothing there is a video
+// thumbnail carrying letterbox bars.
+actual fun artworkBarTrim(): Transformation? = null

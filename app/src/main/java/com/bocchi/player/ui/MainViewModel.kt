@@ -2772,7 +2772,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _spotifyHits.value = UiState.Error(text(R.string.search_spotify_signed_out))
                 return@launch
             }
-            _spotifyHits.value = runCatching { SpotifyLibrary.search(q) }.fold(
+            // One more try after a failure, with a fresh token: an expired or
+            // refused bearer looks exactly like Spotify not answering.
+            var attempt = runCatching { SpotifyLibrary.search(q) }
+            if (attempt.isFailure && attempt.exceptionOrNull() !is kotlinx.coroutines.CancellationException) {
+                com.bocchi.player.data.canvas.SpotifyToken.invalidate()
+                kotlinx.coroutines.delay(600)
+                attempt = runCatching { SpotifyLibrary.search(q) }
+            }
+            _spotifyHits.value = attempt.fold(
                 onSuccess = { UiState.Success(it) },
                 onFailure = { UiState.Error(text(R.string.search_spotify_unreachable)) },
             )

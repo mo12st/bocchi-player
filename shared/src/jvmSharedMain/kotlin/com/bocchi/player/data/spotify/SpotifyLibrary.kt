@@ -2,6 +2,9 @@ package com.bocchi.player.data.spotify
 
 import com.bocchi.player.data.Http
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -242,14 +245,18 @@ object SpotifyLibrary {
             fun scan(text: String) {
                 pattern.findAll(text).forEach { liveHashes[it.groupValues[1]] = it.groupValues[2] }
             }
-            val texts = scripts.map { runCatching { fetch(it) }.getOrDefault("") }
+            val texts = runBlocking {
+                scripts.map { url -> async(Dispatchers.IO) { runCatching { fetch(url) }.getOrDefault("") } }.awaitAll()
+            }
             texts.forEach(::scan)
             // The search page is a lazy chunk. `searchDesktop` and the rest of the
             // search family are not in the bundles the player loads up front, which
             // is why this used to find no hash for them and every search came back
             // empty. The chunk's name and hash are in the player's own chunk map.
-            val searchChunk = texts.firstNotNullOfOrNull { searchChunkUrl(it) }
-            if (searchChunk != null) scan(runCatching { fetch(searchChunk) }.getOrDefault(""))
+            for (url in texts.flatMap { searchChunkUrls(it) }) {
+                val chunk = runCatching { fetch(url) }.getOrDefault("")
+                if (chunk.isNotEmpty()) { scan(chunk); break }
+            }
             liveHashes.isNotEmpty()
         }.getOrDefault(false)
     }
@@ -259,11 +266,13 @@ object SpotifyLibrary {
      * map: `({4406:"xpui-routes-search",…})[e]+"."+({4406:"0205293c",…})[e]+".js"`.
      * Null when the player's script does not carry that map any more.
      */
-    private fun searchChunkUrl(playerScript: String): String? {
-        val id = Regex("""(\d+):"xpui-routes-search"""").find(playerScript)?.groupValues?.get(1) ?: return null
-        val hash = Regex("""\b$id:"([0-9a-f]{8})""").findAll(playerScript)
-            .map { it.groupValues[1] }.firstOrNull() ?: return null
-        return "https://open.spotifycdn.com/cdn/build/web-player/xpui-routes-search.$hash.js"
+    private fun searchChunkUrls(playerScript: String): List<String> {
+        val id = Regex("""(\d+):"xpui-routes-search"""").find(playerScript)?.groupValues?.get(1) ?: return emptyList()
+        // The id appears in more than one map; every 8-digit hash it carries is a
+        // candidate, and the caller keeps the first that downloads.
+        return Regex("""\b$id:"([0-9a-f]{8})"""").findAll(playerScript)
+            .map { "https://open.spotifycdn.com/cdn/build/web-player/xpui-routes-search.${it.groupValues[1]}.js" }
+            .distinct().toList()
     }
 
     private fun gql(operation: String, hash: String, variables: JsonObject, headers: Map<String, String>): JsonObject =
@@ -316,7 +325,9 @@ object SpotifyLibrary {
             put("includeAuthors", false)
             put("includeEpisodeContentRatingsV2", true)
         }
-        if (liveHashes[SEARCH_OPERATION] == null) refreshHashes()
+        // The pinned hash is tried first and costs nothing; reading the live ones
+        // means downloading the player's scripts, which used to be paid before
+        // every first search of a session even when the pinned hash was fine.
         // Never skip the call: a query that cannot be asked has to fail out loud
         // rather than look like an empty result. [gql] swaps in the live hash and
         // retries when this one has been rotated.

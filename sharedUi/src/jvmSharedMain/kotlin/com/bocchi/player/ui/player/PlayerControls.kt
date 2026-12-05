@@ -211,6 +211,22 @@ internal fun PlaybackOriginCaption(
     )
 }
 
+/**
+ * Room for a blended text to draw past its own line box. The blend layer is
+ * only as big as the node it wraps, and the font's glyphs (Cairo especially)
+ * run past a tight line height, so the layer cut them off. This pads [chrome]'s
+ * node by [pad] top and bottom, inside the layer, and tells the layout the node
+ * is still its old height, so nothing around it moves.
+ */
+internal fun Modifier.chromeRoom(chrome: Modifier, pad: Dp = 4.dp): Modifier = this
+    .layout { measurable, constraints ->
+        val px = pad.roundToPx()
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, (placeable.height - 2 * px).coerceAtLeast(0)) { placeable.place(0, -px) }
+    }
+    .then(chrome)
+    .padding(vertical = pad)
+
 /** How far [PlayerScrubber] draws its times above the slot they are laid out in. */
 internal val SCRUBBER_LABEL_LIFT = 9.dp
 
@@ -278,7 +294,7 @@ internal fun PlayerScrubber(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (dodged) Modifier.brightRowChrome(true) else Modifier.additiveChrome(chrome)),
+                    .chromeRoom(if (dodged) Modifier.brightRowChrome(true) else Modifier.additiveChrome(chrome)),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
@@ -338,7 +354,7 @@ private fun MixingLabel(pulse: MixPulse, modifier: Modifier = Modifier) {
                 // A buffer to fade through would cut the blend below off from the backdrop.
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             }
-            .additiveChrome(LocalPlayerChrome.current),
+            .chromeRoom(Modifier.additiveChrome(LocalPlayerChrome.current)),
         style = MaterialTheme.typography.labelMedium.copy(
             fontWeight = FontWeight.Medium,
             fontSize = (MaterialTheme.typography.labelMedium.fontSize.value + BADGE_SIZE_BUMP).sp,
@@ -1624,7 +1640,7 @@ internal fun OutputCaption(
         ?: stringResource(Res.string.listen_together_jam_unnamed)
     val captionModifier = Modifier
         .fillMaxWidth(0.65f)
-        .additiveChrome(LocalPlayerChrome.current)
+        .chromeRoom(Modifier.additiveChrome(LocalPlayerChrome.current))
         .clickable { if (badge.inParty) onOpenMembers() else onOpenOutput() }
     if (!badge.inParty && (outputFormat.bitPerfect || outputFormat.dacLimited)) {
         ShimmerText(

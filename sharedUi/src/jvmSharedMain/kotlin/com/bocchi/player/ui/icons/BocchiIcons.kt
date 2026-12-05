@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.graphics.vector.group
@@ -17,7 +18,7 @@ import androidx.compose.ui.unit.dp
  * Drawn as strokes so the 2.2px weight + round joins read as a single polished
  * family. Tint is applied by [androidx.compose.material3.Icon].
  *
- * [Home] is the exception and says why it is one.
+ * The tab bar is the exception: its four glyphs are solid, and say why.
  */
 object BocchiIcons {
 
@@ -106,87 +107,79 @@ object BocchiIcons {
     }
 
     /**
-     * The one solid icon in the set, and the tab bar is why.
+     * The four tab glyphs, and the shape of the set: solid, one colour, with
+     * the gesture knocked out of the block the way the mark works. Nothing is
+     * stroked, so the bar tints one silhouette per tab and the weight never
+     * changes with the theme.
      *
-     * Selection here is carried by tint alone — see `GlassNavBar`, where the
-     * unselected tabs are the same glyph at 65% — so the home tab is the anchor
-     * of the bar rather than a state of it, and a filled silhouette reads as
-     * that anchor at 24dp where a four-stroke outline reads as detail.
-     *
-     * Filled *and* stroked, with the same path. The outline of a house is all
-     * corners — an apex, two shoulders, two door jambs — and stroking the fill
-     * with a round-joined pen is what rounds every one of them at once, for a
-     * geometry that stays nine straight lines. The numbers below are therefore
-     * inset by half the stroke: the pen puts back what they give up, and the
-     * door notch is drawn oversized for the same reason, since the pen closes
-     * in on it from both jambs.
+     * Every hole is a subpath under [PathFillType.EvenOdd] rather than a second
+     * colour: a doorway out of the house, the needle out of the disc, the waves
+     * out of a block, two slots out of the books. One path per glyph.
      */
     val Home: ImageVector by lazy {
-        ImageVector.Builder(
-            name = "bc_home",
-            defaultWidth = 24.dp, defaultHeight = 24.dp,
-            viewportWidth = 24f, viewportHeight = 24f,
-        ).apply {
-            path(
-                fill = stroke,
-                stroke = stroke,
-                strokeLineWidth = 1.7f,
-                strokeLineCap = StrokeCap.Round,
-                strokeLineJoin = StrokeJoin.Round,
-            ) {
-                // Roof, flush with the walls rather than overhanging them: an
-                // eave narrower than the pen it is drawn with comes out as a
-                // blob on the corner instead of a ledge.
-                moveTo(12f, 4.05f)
-                lineTo(19.75f, 11.35f)
-                // Right wall, down to the floor
-                lineTo(19.75f, 19.65f)
-                // Door, cut up out of the bottom edge
-                lineTo(14.95f, 19.65f)
-                lineTo(14.95f, 15.6f)
-                lineTo(9.05f, 15.6f)
-                lineTo(9.05f, 19.65f)
-                // Left wall, back up to the apex
-                lineTo(4.25f, 19.65f)
-                lineTo(4.25f, 11.35f)
-                close()
-            }
-        }.build()
+        solidGlyph("bc_home") {
+            // The house, floor to apex.
+            moveTo(4.6f, 20.2f)
+            lineTo(4.6f, 10.2f)
+            lineTo(12f, 3.8f)
+            lineTo(19.4f, 10.2f)
+            lineTo(19.4f, 20.2f)
+            close()
+            // The doorway, cut up out of the floor: an arch, open at the bottom.
+            moveTo(9f, 20.2f)
+            lineTo(9f, 14f)
+            arcTo(3f, 3f, 0f, false, true, 15f, 14f)
+            lineTo(15f, 20.2f)
+            close()
+        }
     }
 
-    /**
-     * The phone tab bar's Explore, Library and Search glyphs: solid-weight
-     * iOS shapes rather than this file's stroked family, taken from the
-     * outlines of Flutter's cupertino_icons font (MIT) — square_grid_2x2
-     * with its four counters dropped so the squares fill solid,
-     * square_stack_fill and search.
-     *
-     * Each is the glyph laid out the way the font sets it: the 512-unit em
-     * box is the viewport, the baseline sits at the font's ascent share of
-     * it, and the advance is centred. So they keep the font's own optical
-     * size and weight against one another at any icon size.
-     */
     val TabExplore: ImageVector by lazy {
-        fontGlyph(
-            "bc_tab_explore",
-            "M99.5 230.24Q58.5 230.24 58.5 188.24V93.24Q58.5 51.24 99.5 51.24H197.5Q238.5 51.24 238.5 93.24V188.24Q238.5 230.24 197.5 230.24Z" +
-                "M314.5 230.24Q273.5 230.24 273.5 188.24V93.24Q273.5 51.24 314.5 51.24H412.5Q453.5 51.24 453.5 93.24V188.24Q453.5 230.24 412.5 230.24Z" +
-                "M99.5 445.24Q58.5 445.24 58.5 403.24V307.24Q58.5 266.24 99.5 266.24H197.5Q238.5 266.24 238.5 307.24V403.24Q238.5 445.24 197.5 445.24Z" +
-                "M314.5 445.24Q273.5 445.24 273.5 403.24V307.24Q273.5 266.24 314.5 266.24H412.5Q453.5 266.24 453.5 307.24V403.24Q453.5 445.24 412.5 445.24Z",
-        )
+        solidGlyph("bc_tab_explore") {
+            // The disc.
+            moveTo(3.6f, 12f)
+            arcTo(8.4f, 8.4f, 0f, true, true, 20.4f, 12f)
+            arcTo(8.4f, 8.4f, 0f, true, true, 3.6f, 12f)
+            close()
+            // The needle, knocked out as a band of even width.
+            moveTo(12f, 6.2f)
+            lineTo(14.3f, 12f)
+            lineTo(12f, 17.8f)
+            lineTo(9.7f, 12f)
+            close()
+            moveTo(12f, 9.18f)
+            lineTo(13.12f, 12f)
+            lineTo(12f, 14.82f)
+            lineTo(10.88f, 12f)
+            close()
+        }
     }
 
-    /**
-     * Two units lower than the font sets it: the back card's top edge rises
-     * just past the em box, and the viewport would clip it flat.
-     */
     val TabLibrary: ImageVector by lazy {
-        fontGlyph(
-            "bc_tab_library",
-            "M154 27.24Q156 0.24 185 0.24H322Q352 0.24 353 27.24Z" +
-                "M116 87.24Q121 56.24 150 56.24H356Q385 56.24 390 87.24Z" +
-                "M133 500.24Q66 500.24 66 434.24V187.24Q66 121.24 133 121.24H378Q446 121.24 446 187.24V434.24Q446 500.24 385 500.24Z",
-        )
+        solidGlyph("bc_tab_library") {
+            // The block the books are cut from.
+            moveTo(7.2f, 4.6f)
+            lineTo(16.8f, 4.6f)
+            arcTo(3f, 3f, 0f, false, true, 19.8f, 7.6f)
+            lineTo(19.8f, 16.4f)
+            arcTo(3f, 3f, 0f, false, true, 16.8f, 19.4f)
+            lineTo(7.2f, 19.4f)
+            arcTo(3f, 3f, 0f, false, true, 4.2f, 16.4f)
+            lineTo(4.2f, 7.6f)
+            arcTo(3f, 3f, 0f, false, true, 7.2f, 4.6f)
+            close()
+            // Two slots, cut clean through: three spines on one shelf.
+            moveTo(8.07f, 4.6f)
+            lineTo(10.07f, 4.6f)
+            lineTo(10.07f, 19.4f)
+            lineTo(8.07f, 19.4f)
+            close()
+            moveTo(13.93f, 4.6f)
+            lineTo(15.93f, 4.6f)
+            lineTo(15.93f, 19.4f)
+            lineTo(13.93f, 19.4f)
+            close()
+        }
     }
 
     val TabSearch: ImageVector by lazy {
@@ -198,23 +191,56 @@ object BocchiIcons {
     }
 
     val TabRadio: ImageVector by lazy {
+        solidGlyph("bc_tab_radio") {
+            // The block.
+            moveTo(8.6f, 3.4f)
+            lineTo(15.4f, 3.4f)
+            arcTo(5.2f, 5.2f, 0f, false, true, 20.6f, 8.6f)
+            lineTo(20.6f, 15.4f)
+            arcTo(5.2f, 5.2f, 0f, false, true, 15.4f, 20.6f)
+            lineTo(8.6f, 20.6f)
+            arcTo(5.2f, 5.2f, 0f, false, true, 3.4f, 15.4f)
+            lineTo(3.4f, 8.6f)
+            arcTo(5.2f, 5.2f, 0f, false, true, 8.6f, 3.4f)
+            close()
+            // The dot at the centre.
+            moveTo(9.7f, 12f)
+            arcTo(2.3f, 2.3f, 0f, true, true, 14.3f, 12f)
+            arcTo(2.3f, 2.3f, 0f, true, true, 9.7f, 12f)
+            close()
+            // The waves, cut as two bands of even width either side of the dot.
+            moveTo(15.54f, 7.469f)
+            arcTo(5.75f, 5.75f, 0f, false, true, 15.54f, 16.531f)
+            lineTo(14.863f, 15.664f)
+            arcTo(4.65f, 4.65f, 0f, false, false, 14.863f, 8.336f)
+            close()
+            moveTo(8.46f, 16.531f)
+            arcTo(5.75f, 5.75f, 0f, false, true, 8.46f, 7.469f)
+            lineTo(9.137f, 8.336f)
+            arcTo(4.65f, 4.65f, 0f, false, false, 9.137f, 15.664f)
+            close()
+            moveTo(17.018f, 5.578f)
+            arcTo(8.15f, 8.15f, 0f, false, true, 17.018f, 18.422f)
+            lineTo(16.341f, 17.556f)
+            arcTo(7.05f, 7.05f, 0f, false, false, 16.341f, 6.444f)
+            close()
+            moveTo(6.982f, 18.422f)
+            arcTo(8.15f, 8.15f, 0f, false, true, 6.982f, 5.578f)
+            lineTo(7.659f, 6.444f)
+            arcTo(7.05f, 7.05f, 0f, false, false, 7.659f, 17.556f)
+            close()
+        }
+    }
+
+    /** One solid glyph whose holes are cut by [PathFillType.EvenOdd] — see [Home]. */
+    private fun solidGlyph(name: String, block: PathBuilder.() -> Unit): ImageVector =
         ImageVector.Builder(
-            name = "bc_tab_radio",
+            name = name,
             defaultWidth = 24.dp, defaultHeight = 24.dp,
             viewportWidth = 24f, viewportHeight = 24f,
-        ).addPath(
-            pathData = addPathNodes(
-                "M0,12C0,14.94 1.09,17.67 3.02,19.7C3.4,20.11 3.98,20.1 4.31,19.71C4.64,19.36 4.58,18.84 4.21,18.44C2.6,16.75 1.73,14.48 1.73,12C1.73,9.52 2.6,7.25 4.21,5.56C4.58,5.16 4.64,4.64 4.31,4.28C3.98,3.9 3.4,3.89 3.02,4.3C1.09,6.34 0,9.06 0,12Z" +
-                    "M3.26,12C3.26,14.1 4,16.08 5.35,17.55C5.74,17.98 6.34,17.99 6.68,17.59C7.01,17.22 6.94,16.73 6.56,16.31C5.53,15.14 4.98,13.65 4.98,12C4.98,10.36 5.53,8.86 6.56,7.69C6.94,7.27 7.01,6.79 6.68,6.41C6.34,6.01 5.74,6.01 5.35,6.45C4,7.92 3.26,9.9 3.26,12Z" +
-                    "M6.51,12C6.51,13.19 6.91,14.33 7.62,15.24C7.98,15.71 8.62,15.72 8.98,15.32C9.31,14.96 9.21,14.51 8.88,14.04C8.46,13.48 8.24,12.79 8.24,12C8.24,11.21 8.46,10.52 8.88,9.96C9.21,9.49 9.31,9.04 8.98,8.68C8.62,8.28 7.98,8.29 7.62,8.76C6.91,9.66 6.51,10.81 6.51,12Z" +
-                    "M17.49,12C17.49,10.81 17.09,9.66 16.38,8.76C16.02,8.29 15.38,8.28 15.02,8.68C14.69,9.04 14.78,9.49 15.12,9.96C15.54,10.52 15.76,11.21 15.76,12C15.76,12.79 15.54,13.48 15.12,14.04C14.78,14.51 14.69,14.96 15.02,15.32C15.38,15.72 16.02,15.71 16.38,15.24C17.09,14.33 17.49,13.19 17.49,12Z" +
-                    "M20.74,12C20.74,9.9 20,7.92 18.65,6.45C18.26,6.01 17.66,6.01 17.32,6.41C16.98,6.79 17.05,7.27 17.43,7.69C18.47,8.86 19.02,10.36 19.02,12C19.02,13.65 18.47,15.14 17.43,16.31C17.05,16.73 16.98,17.22 17.32,17.59C17.66,17.99 18.26,17.98 18.65,17.55C20,16.08 20.74,14.1 20.74,12Z" +
-                    "M24,12C24,9.06 22.91,6.34 20.98,4.3C20.6,3.89 20.02,3.9 19.69,4.28C19.36,4.64 19.41,5.16 19.79,5.56C21.39,7.25 22.27,9.52 22.27,12C22.27,14.48 21.39,16.75 19.79,18.44C19.41,18.84 19.36,19.36 19.69,19.71C20.02,20.1 20.6,20.11 20.98,19.7C22.91,17.67 24,14.94 24,12Z" +
-                    "M10.24,12.02C10.24,12.96 11.06,13.75 12.02,13.75C12.97,13.75 13.76,12.96 13.76,12C13.76,11.03 12.99,10.23 12.02,10.23C11.04,10.23 10.24,11.05 10.24,12.02Z",
-            ),
-            fill = stroke,
-        ).build()
-    }
+        ).apply {
+            path(fill = stroke, pathFillType = PathFillType.EvenOdd, pathBuilder = block)
+        }.build()
 
     /** A filled glyph outline in the 512-unit em box — see [TabExplore]. */
     private fun fontGlyph(name: String, pathData: String): ImageVector =

@@ -219,9 +219,11 @@ private fun ColumnScope.NamePage(
     ) {
         Column {
             Spacer(Modifier.height(56.dp))
-            Image(
+            // The mark follows the app's colour, like the wordmark on Home.
+            Icon(
                 painter = painterResource(Res.drawable.ic_logo),
                 contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(width = 26.6.dp, height = 30.dp),
             )
         }

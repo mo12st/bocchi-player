@@ -4,6 +4,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontFamily
 import org.jetbrains.compose.resources.Font
 import androidx.compose.ui.unit.TextUnit
@@ -678,7 +679,7 @@ private fun Wordmark(fontSize: TextUnit, modifier: Modifier = Modifier) {
         )
         Text(
             text = ".",
-            style = style.copy(color = BRAND_CORAL),
+            style = style.copy(color = accentMark()),
             maxLines = 1,
             modifier = Modifier
                 .alignByBaseline()
@@ -698,8 +699,35 @@ private object WordmarkHop {
     var played = false
 }
 
-/** His coral, fixed: the wordmark's stop is the brand, not the theme accent. */
-private val BRAND_CORAL = Color(0xFFE8375B)
+/**
+ * The accent, kept legible on the surface it is drawn on.
+ *
+ * The mark and the wordmark's stop follow the app's colour, so changing the
+ * theme changes them. Most accents already read against their own background;
+ * where one would not — a light accent on a light theme — the accent is taken
+ * toward black until it does, rather than the mark losing its colour.
+ */
+@Composable
+private fun accentMark(): Color {
+    val accent = MaterialTheme.colorScheme.primary
+    val background = MaterialTheme.colorScheme.background
+    if (contrastRatio(accent, background) >= 3f) return accent
+    return if (background.luminance() < 0.5f) toward(accent, Color.White) else toward(accent, Color.Black)
+}
+
+private fun contrastRatio(a: Color, b: Color): Float {
+    val la = a.luminance() + 0.05f
+    val lb = b.luminance() + 0.05f
+    return if (la > lb) la / lb else lb / la
+}
+
+private fun toward(color: Color, target: Color, amount: Float = 0.45f) = Color(
+    red = color.red + (target.red - color.red) * amount,
+    green = color.green + (target.green - color.green) * amount,
+    blue = color.blue + (target.blue - color.blue) * amount,
+    alpha = color.alpha,
+)
+
 private const val WORDMARK_HOP_MS = 520
 private val WORDMARK_HOP_LIFT = 9.dp
 

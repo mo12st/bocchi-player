@@ -1532,7 +1532,13 @@
     <string name="sound_preset_bass">Bass boost</string>
     <string name="sound_preset_vocal">Vocal</string>
     <string name="sound_preset_night">Night</string>
-    <string name="sound_preset_karaoke">Karaoke</string>
+    <string name="sound_preset_karaoke">Vocal reducer</string>
+    <string name="sound_preset_bright">Bright</string>
+    <string name="sound_preset_warm">Warm</string>
+    <string name="sound_preset_wide">Wide stereo</string>
+    <string name="sound_preset_mono">Mono</string>
+    <string name="sound_preset_lofi">Lo-fi</string>
+    <string name="sound_preset_noisy">Noisy place</string>
     <string name="sound_sheet_title">Sound</string>
     <string name="sound_sheet_subtitle">Everything that shapes the sound, while the music keeps playing.</string>
     <string name="sound_group_8d">8D audio</string>

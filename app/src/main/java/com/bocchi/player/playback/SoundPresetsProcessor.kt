@@ -13,16 +13,18 @@ import kotlin.math.tanh
 /**
  * Sound presets: the listening shapes that are not the equaliser.
  *
- * Radio, Concert, Water, Cathedral, Bass, Vocal, Night and Karaoke, each built
- * from plain Kotlin filters and delays so they work on any phone, in the same
- * place in the chain as the 8D effect and before the equaliser.
+ * Radio, Concert, Water, Cathedral, Bass, Vocal, Night, Karaoke, Bright, Warm,
+ * Wide, Mono and Lo-fi, each built from plain Kotlin filters and delays so they
+ * work on any phone, in the same place in the chain as the 8D effect and before
+ * the equaliser.
  *
- * These are ports of Aria's presets, with the three that never sounded right
- * rebuilt: Radio now keeps its level through the saturation instead of
- * dropping away, Cathedral's reverb is gain-staged so the tail does not swamp
- * the vocal, and Water's wobble is mixed rather than summed so it stops
- * clipping. Each preset ends at roughly the level it started at; the chain's
- * limiter still has the last word.
+ * These are ports of Aria's presets, with the ones that never sounded right
+ * rebuilt. Karaoke is now a centre-band reducer that keeps the stereo image and
+ * the bass instead of summing the sides into mono, and Cathedral and Concert
+ * share a six-comb room with damping, a pre-delay and a gain-staged wet path,
+ * which is what stops the tail ringing metallically over the vocal. Each preset
+ * ends at roughly the level it started at; the chain's limiter still has the
+ * last word.
  */
 object SoundPresets {
     const val OFF = 0
@@ -34,7 +36,13 @@ object SoundPresets {
     const val VOCAL = 6
     const val NIGHT = 7
     const val KARAOKE = 8
-    const val COUNT = 9
+    const val BRIGHT = 9
+    const val WARM = 10
+    const val WIDE = 11
+    const val MONO = 12
+    const val LOFI = 13
+    const val NOISY = 14
+    const val COUNT = 15
 
     fun isValid(value: Int): Boolean = value in 0 until COUNT
 }
@@ -184,7 +192,7 @@ class SoundPresetsEngine(private val sampleRate: Int, val preset: Int) {
     private val radioHighpass = arrayOf(DspBiquad.highpass(380f, sampleRate), DspBiquad.highpass(380f, sampleRate))
     private val radioLowpass = arrayOf(DspBiquad.lowpass(2800f, sampleRate), DspBiquad.lowpass(2800f, sampleRate))
     private val waterLowpass = Array(2) { arrayOf(DspBiquad.lowpass(450f, sampleRate), DspBiquad.lowpass(450f, sampleRate)) }
-    private val karaokeLow = arrayOf(DspBiquad.lowpass(140f, sampleRate), DspBiquad.lowpass(140f, sampleRate))
+    private val karaokeBand = arrayOf(DspBiquad.highpass(300f, sampleRate), DspBiquad.lowpass(6000f, sampleRate))
 
     private fun chain(vararg make: () -> DspBiquad) = Array(2) { make.map { it() } }
 
@@ -203,6 +211,29 @@ class SoundPresetsEngine(private val sampleRate: Int, val preset: Int) {
         { DspBiquad.lowShelf(160f, -8f, sampleRate) },
         { DspBiquad.highShelf(5500f, -3f, sampleRate) },
     )
+    private val brightChain = chain(
+        { DspBiquad.highShelf(3200f, 5f, sampleRate) },
+        { DspBiquad.peak(7000f, 3f, 1.0f, sampleRate) },
+        { DspBiquad.lowShelf(120f, -1.5f, sampleRate) },
+    )
+    private val warmChain = chain(
+        { DspBiquad.lowShelf(260f, 4.5f, sampleRate) },
+        { DspBiquad.peak(150f, 2f, 0.9f, sampleRate) },
+        { DspBiquad.highShelf(6000f, -3.5f, sampleRate) },
+    )
+    private val lofiChain = chain(
+        { DspBiquad.lowpass(4200f, sampleRate) },
+        { DspBiquad.peak(900f, 3f, 0.8f, sampleRate) },
+    )
+    // For listening somewhere loud: the rumble and the boom that the noise
+    // already covers come down, the consonants and the lead come up, and a
+    // compressor holds the quiet parts above the noise floor.
+    private val noisyChain = chain(
+        { DspBiquad.lowShelf(140f, -4f, sampleRate) },
+        { DspBiquad.peak(500f, -2f, 1.0f, sampleRate) },
+        { DspBiquad.peak(2600f, 4f, 0.9f, sampleRate) },
+        { DspBiquad.highShelf(7000f, 2f, sampleRate) },
+    )
 
     private val combsLeft: Array<DspComb>
     private val combsRight: Array<DspComb>
@@ -217,24 +248,61 @@ class SoundPresetsEngine(private val sampleRate: Int, val preset: Int) {
     private var time = 0L
     private var envelope = 0f
 
+    /** Noisy place's compressor envelope. */
+    private var noisyEnvelope = 0f
+
+    /** Lo-fi's sample-and-hold: three samples in, one out. */
+    private var lofiCounter = 0
+    private var lofiHeldLeft = 0f
+    private var lofiHeldRight = 0f
+
     /** How much of the processed sound is mixed in, 0..1. */
     @Volatile
     var intensity: Float = 1f
 
+    /** A short delay before the room answers, so the direct sound stays clear of it. */
+    private var preDelay = FloatArray(1)
+    private var preDelayIndex = 0
+    private val roomHighpass = arrayOf(
+        DspBiquad.highpass(190f, sampleRate),
+        DspBiquad.highpass(190f, sampleRate),
+    )
+
     init {
-        val (feedback, scale, wetLevel, dryLevel) = when (preset) {
-            SoundPresets.CONCERT -> listOf(0.88f, 1.15f, 0.55f, 0.85f)
-            SoundPresets.CATHEDRAL -> listOf(0.95f, 2.3f, 0.62f, 0.7f)
-            else -> listOf(0.8f, 1f, 0f, 1f)
+        // Feedback, size, wet, dry, damping and pre-delay per room. Cathedral
+        // is longer and darker than Concert; both now damp their tails, which
+        // is the difference between a room and a metal pipe.
+        val feedback: Float
+        val scale: Float
+        val wetLevel: Float
+        val dryLevel: Float
+        val damping: Float
+        val preDelaySeconds: Float
+        when (preset) {
+            SoundPresets.CONCERT -> {
+                feedback = 0.86f; scale = 1.25f; wetLevel = 0.34f; dryLevel = 0.92f
+                damping = 0.30f; preDelaySeconds = 0.012f
+            }
+            SoundPresets.CATHEDRAL -> {
+                feedback = 0.90f; scale = 2.1f; wetLevel = 0.42f; dryLevel = 0.88f
+                damping = 0.42f; preDelaySeconds = 0.028f
+            }
+            else -> {
+                feedback = 0.80f; scale = 1f; wetLevel = 0f; dryLevel = 1f
+                damping = 0.25f; preDelaySeconds = 0f
+            }
         }
         wet = wetLevel
         dry = dryLevel
-        val base = floatArrayOf(0.0297f, 0.0371f, 0.0411f, 0.0437f)
+        preDelay = FloatArray(max(1, (preDelaySeconds * sampleRate).toInt()))
+        // Six mutually uneven lengths: with four, the echo pattern repeats
+        // often enough to be heard as a pitch, which is the metallic ring.
+        val base = floatArrayOf(0.0297f, 0.0371f, 0.0411f, 0.0437f, 0.0503f, 0.0569f)
         fun length(seconds: Float, extra: Int) = max(8, (seconds * scale * sampleRate).toInt() + extra)
-        combsLeft = Array(4) { DspComb(length(base[it], 0), feedback, 0.25f) }
-        combsRight = Array(4) { DspComb(length(base[it], 23), feedback, 0.25f) }
+        combsLeft = Array(base.size) { DspComb(length(base[it], 0), feedback, damping) }
+        combsRight = Array(base.size) { DspComb(length(base[it], 29), feedback, damping) }
         allpassLeft = arrayOf(DspAllpass(length(0.005f, 0), 0.5f), DspAllpass(length(0.0017f, 0), 0.5f))
-        allpassRight = arrayOf(DspAllpass(length(0.005f, 11), 0.5f), DspAllpass(length(0.0017f, 7), 0.5f))
+        allpassRight = arrayOf(DspAllpass(length(0.005f, 13), 0.5f), DspAllpass(length(0.0017f, 9), 0.5f))
     }
 
     private fun run(filters: List<DspBiquad>, x: Float): Float {
@@ -292,15 +360,29 @@ class SoundPresetsEngine(private val sampleRate: Int, val preset: Int) {
                     outRight = filteredRight * 0.45f + tap(1, 1.6) * 0.75f
                 }
                 SoundPresets.CONCERT, SoundPresets.CATHEDRAL -> {
-                    val input = (left + right) * 0.5f * 0.25f
+                    val input = (left + right) * 0.5f
+                    // Pre-delay: the room answers a few milliseconds after the
+                    // direct sound instead of on top of it, which is what keeps
+                    // a vocal intelligible in a big space.
+                    var feed = input
+                    if (preDelay.isNotEmpty()) {
+                        preDelay[preDelayIndex] = input
+                        preDelayIndex++
+                        if (preDelayIndex == preDelay.size) preDelayIndex = 0
+                        feed = preDelay[preDelayIndex]
+                    }
+                    feed *= 0.24f
                     var leftRoom = 0f
                     var rightRoom = 0f
-                    for (comb in combsLeft) leftRoom += comb.process(input)
-                    for (comb in combsRight) rightRoom += comb.process(input)
+                    for (comb in combsLeft) leftRoom += comb.process(feed)
+                    for (comb in combsRight) rightRoom += comb.process(feed)
                     for (allpass in allpassLeft) leftRoom = allpass.process(leftRoom)
                     for (allpass in allpassRight) rightRoom = allpass.process(rightRoom)
-                    outLeft = left * dry + leftRoom * wet * 2.2f
-                    outRight = right * dry + rightRoom * wet * 2.2f
+                    // Six combs sum to a lot of level: the wet is scaled to the
+                    // count rather than left to swamp the dry signal.
+                    val wetGain = wet * 0.55f
+                    outLeft = left * dry + roomHighpass[0].process(leftRoom) * wetGain
+                    outRight = right * dry + roomHighpass[1].process(rightRoom) * wetGain
                 }
                 SoundPresets.BASS -> {
                     outLeft = soft(run(bassChain[0], left * 0.7f) * 1.25f)
@@ -321,15 +403,65 @@ class SoundPresetsEngine(private val sampleRate: Int, val preset: Int) {
                     outRight = soft(run(nightChain[1], right) * gain * 2.2f)
                 }
                 SoundPresets.KARAOKE -> {
-                    // The vocal sits in the middle, so the side signal is what
-                    // is left when it is taken out; the bass is centred too and
-                    // has to be put back.
+                    // A centred voice is the same in both channels, so it is the
+                    // centre that has to go — but only in the band a voice lives
+                    // in. The old version kept the sides alone, which threw away
+                    // the bass (centred too), collapsed the image to mono and
+                    // left the thin, hollow thing everyone heard. This keeps the
+                    // bass, keeps the stereo width, and takes the middle out
+                    // between 300 Hz and 6 kHz, where a lead vocal sits.
                     val mid = (left + right) * 0.5f
                     val side = (left - right) * 0.5f
-                    val low = karaokeLow[1].process(karaokeLow[0].process(mid))
-                    val mono = side * 1.6f + low * 0.9f
-                    outLeft = mono
-                    outRight = mono
+                    val band = karaokeBand[1].process(karaokeBand[0].process(mid))
+                    val kept = mid - band * 0.9f
+                    outLeft = kept + side * 1.25f
+                    outRight = kept - side * 1.25f
+                }
+                SoundPresets.BRIGHT -> {
+                    outLeft = soft(run(brightChain[0], left) * 1.05f)
+                    outRight = soft(run(brightChain[1], right) * 1.05f)
+                }
+                SoundPresets.WARM -> {
+                    outLeft = soft(run(warmChain[0], left) * 1.1f)
+                    outRight = soft(run(warmChain[1], right) * 1.1f)
+                }
+                SoundPresets.WIDE -> {
+                    // Side gain only: the centre is what carries the vocal and
+                    // the bass, so widening is a matter of pushing the sides out
+                    // and taking the level back down to match.
+                    val mid = (left + right) * 0.5f
+                    val side = (left - right) * 0.5f * 1.75f
+                    outLeft = (mid + side) * 0.82f
+                    outRight = (mid - side) * 0.82f
+                }
+                SoundPresets.MONO -> {
+                    val mid = (left + right) * 0.5f
+                    outLeft = mid
+                    outRight = mid
+                }
+                SoundPresets.NOISY -> {
+                    // Downward compression with a fast attack: quiet detail is
+                    // lifted above the noise, and peaks are held back rather
+                    // than the whole thing being turned up and clipped.
+                    val level = abs(left + right) * 0.5f
+                    noisyEnvelope += (level - noisyEnvelope) * (if (level > noisyEnvelope) 0.02f else 0.0008f)
+                    val threshold = 0.06f
+                    val gain = if (noisyEnvelope > threshold) (noisyEnvelope / threshold).pow(-0.66f) else 1f
+                    outLeft = soft(run(noisyChain[0], left) * gain * 1.5f)
+                    outRight = soft(run(noisyChain[1], right) * gain * 1.5f)
+                }
+                SoundPresets.LOFI -> {
+                    // Bandwidth down, then hold every third sample: the two
+                    // together are what an old sampler sounds like, and neither
+                    // alone gets there.
+                    lofiCounter++
+                    if (lofiCounter >= 3) {
+                        lofiCounter = 0
+                        lofiHeldLeft = soft(run(lofiChain[0], left) * 1.6f) * 0.62f
+                        lofiHeldRight = soft(run(lofiChain[1], right) * 1.6f) * 0.62f
+                    }
+                    outLeft = lofiHeldLeft
+                    outRight = lofiHeldRight
                 }
             }
 

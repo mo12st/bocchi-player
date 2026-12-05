@@ -74,10 +74,11 @@ object HrtfBank {
         val bytes = assets.open(ASSET).use { it.readBytes() }
         if (bytes.size < 20 || String(bytes, 0, 4, Charsets.US_ASCII) != MAGIC) return null
         val header = java.nio.ByteBuffer.wrap(bytes, 4, 16).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-        val sampleRate = header.int
-        val taps = header.int
-        val count = header.int
-        val onset = header.int
+        // Read by absolute index: the buffer's own position is irrelevant here.
+        val sampleRate = header.getInt(0)
+        val taps = header.getInt(4)
+        val count = header.getInt(8)
+        val onset = header.getInt(12)
         val expected = 20 + count * (4 + taps * 4)
         if (taps <= 0 || count <= 0 || bytes.size < expected) return null
         val directions = ArrayList<Direction>(count)

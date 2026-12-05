@@ -1538,7 +1538,13 @@
     <string name="sound_preset_bass">باس أقوى</string>
     <string name="sound_preset_vocal">غنا</string>
     <string name="sound_preset_night">بالليل</string>
-    <string name="sound_preset_karaoke">كاراوكي</string>
+    <string name="sound_preset_karaoke">إزالة الصوت</string>
+    <string name="sound_preset_bright">واضح</string>
+    <string name="sound_preset_warm">دافئ</string>
+    <string name="sound_preset_wide">ستيريو واسع</string>
+    <string name="sound_preset_mono">أحادي</string>
+    <string name="sound_preset_lofi">لو-فاي</string>
+    <string name="sound_preset_noisy">مكان صاخب</string>
     <string name="sound_sheet_title">الصوت</string>
     <string name="sound_sheet_subtitle">كل حاجة بتظبط الصوت، والمزيكا شغالة.</string>
     <string name="sound_group_8d">صوت 8D</string>

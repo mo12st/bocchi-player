@@ -2510,7 +2510,6 @@ private fun DownloadQuality.localizedLabel(): String = stringResource(
     },
 )
 
-@Composable
 /** The looks that are built and ready to offer, in the order they are shown. */
 private val SHIPPED_THEMES = listOf(AppTheme.CLASSIC, AppTheme.PAPER, AppTheme.GLASS, AppTheme.POSTER)
 

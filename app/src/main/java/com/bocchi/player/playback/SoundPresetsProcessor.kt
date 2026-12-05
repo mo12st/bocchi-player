@@ -475,7 +475,7 @@ class SoundPresetsEngine(private val sampleRate: Int, val preset: Int) {
     }
 
     fun reset() {
-        for (filter in radioHighpass + radioLowpass + karaokeLow) filter.reset()
+        for (filter in radioHighpass + radioLowpass + karaokeBand) filter.reset()
         for (pair in waterLowpass) for (filter in pair) filter.reset()
         for (side in bassChain + vocalChain + nightChain) for (filter in side) filter.reset()
         for (comb in combsLeft) comb.reset()

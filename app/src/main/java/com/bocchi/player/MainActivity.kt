@@ -3923,6 +3923,33 @@ private fun BocchiApp(
                                         thumbnailUrl = playlist.imageUrl,
                                     )
                                 },
+                                onSpotifyTrackClick = { track ->
+                                    viewModel.playSpotifyTrack(track) { song ->
+                                        if (song == null) {
+                                            Toast.makeText(context, R.string.spotify_no_match, Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            playFrom(
+                                                listOf(song),
+                                                0,
+                                                QueueSource(
+                                                    context.getString(R.string.search_source_spotify),
+                                                    PlaybackSourceType.BROWSE,
+                                                    "spotify:search",
+                                                ),
+                                            )
+                                        }
+                                    }
+                                },
+                                onSpotifyArtistClick = { artist ->
+                                    viewModel.openMatchedSpotifyBrowse(artist.name, null, true, artist.imageUrl) {
+                                        Toast.makeText(context, R.string.spotify_no_match, Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                onSpotifyAlbumClick = { album ->
+                                    viewModel.openMatchedSpotifyBrowse(album.name, album.artist, false, album.imageUrl) {
+                                        Toast.makeText(context, R.string.spotify_no_match, Toast.LENGTH_SHORT).show()
+                                    }
+                                },
                                 searchingAddons = searchSource == SearchSource.ADDONS,
                                 addonResults = addonResults,
                                 isBlocked = { song ->

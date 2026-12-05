@@ -327,4 +327,8 @@
     <string name="eight_d_arc">Arc</string>
     <string name="eight_d_figure_eight">Figure eight</string>
     <string name="eight_d_drift">Drift</string>
+    <string name="search_spotify_songs">Songs</string>
+    <string name="search_spotify_artists">Artists</string>
+    <string name="search_spotify_albums">Albums</string>
+    <string name="search_spotify_playlists">Playlists</string>
 </resources>

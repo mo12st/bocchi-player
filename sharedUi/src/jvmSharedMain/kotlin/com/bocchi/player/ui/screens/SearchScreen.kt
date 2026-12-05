@@ -166,9 +166,12 @@ fun SearchScreen(
     /** Whether the page is searching the Spotify account instead of YouTube. */
     searchingSpotify: Boolean = false,
     /** The Spotify segment's playlists for the submitted query; null until one is submitted. */
-    spotifyResults: UiState<List<SpotifyPlaylist>>? = null,
+    spotifyResults: UiState<com.bocchi.player.data.spotify.SpotifySearchResults>? = null,
     /** A Spotify row opens its playlist page; Spotify is browse-only in this app. */
     onSpotifyPlaylistClick: (SpotifyPlaylist) -> Unit = {},
+    onSpotifyTrackClick: (com.bocchi.player.data.spotify.SpotifyTrack) -> Unit = {},
+    onSpotifyArtistClick: (com.bocchi.player.data.spotify.SpotifyArtistHit) -> Unit = {},
+    onSpotifyAlbumClick: (com.bocchi.player.data.spotify.SpotifyAlbumHit) -> Unit = {},
     /** Files on the device are a running order to play through, not a station seed. */
     onLibrarySongClick: (List<Song>, Int) -> Unit = onSongClick,
     /**
@@ -281,6 +284,9 @@ fun SearchScreen(
                     query = query.trim(),
                     results = spotifyResults,
                     onPlaylistClick = onSpotifyPlaylistClick,
+                    onTrackClick = onSpotifyTrackClick,
+                    onArtistClick = onSpotifyArtistClick,
+                    onAlbumClick = onSpotifyAlbumClick,
                 )
                 searchingLibrary || searchingAddons -> librarySearchResults(
                     query = query.trim(),
@@ -446,16 +452,20 @@ private fun searchSections(rows: List<SearchResult>, filter: SearchFilter): List
 }
 
 /**
- * The Spotify segment's page: the playlists matching the query, as plain rows.
+ * The Spotify segment's page: songs, artists, albums and playlists matching
+ * the query, from the one search answer.
  *
- * A row opens that playlist's page, which is where its tracks are read and
- * where a track is matched to something playable. Spotify itself is
- * browse-only in this app, so nothing here plays directly.
+ * Spotify itself is browse-only in this app. A song plays as its YouTube Music
+ * match, an artist or album opens the YouTube Music page of that name, and a
+ * playlist opens its page, where tracks are read and matched.
  */
 private fun LazyListScope.spotifySearchResults(
     query: String,
-    results: UiState<List<SpotifyPlaylist>>?,
+    results: UiState<com.bocchi.player.data.spotify.SpotifySearchResults>?,
     onPlaylistClick: (SpotifyPlaylist) -> Unit,
+    onTrackClick: (com.bocchi.player.data.spotify.SpotifyTrack) -> Unit,
+    onArtistClick: (com.bocchi.player.data.spotify.SpotifyArtistHit) -> Unit,
+    onAlbumClick: (com.bocchi.player.data.spotify.SpotifyAlbumHit) -> Unit,
 ) {
     when (results) {
         null -> item(key = "spotify:empty") {
@@ -463,32 +473,88 @@ private fun LazyListScope.spotifySearchResults(
         }
         UiState.Loading -> songListSkeleton(keyPrefix = "skeleton:search:spotify")
         is UiState.Error -> item(key = "spotify:error") { MessageState(results.message) }
-        is UiState.Success -> if (results.data.isEmpty()) {
+        is UiState.Success -> if (results.data.isEmpty) {
             item(key = "spotify:no-match") {
                 MessageState(stringResource(Res.string.search_spotify_no_results, query))
             }
         } else {
-            val playlists = results.data
-            itemsIndexed(
-                items = playlists,
-                key = { index, playlist -> "spotify_" + playlist.id + "_" + index },
-            ) { index, playlist ->
-                BrowseRow(
-                    item = BrowseItem(
-                        browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
-                        title = playlist.name,
-                        subtitle = playlist.owner.orEmpty(),
-                        thumbnailUrl = playlist.imageUrl,
-                        type = BrowseType.PLAYLIST,
-                    ),
-                    onClick = { onPlaylistClick(playlist) },
+            val data = results.data
+            fun header(key: String, title: @Composable () -> String) = item(key = "spotify-section:$key") {
+                Text(
+                    text = title(),
+                    modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 16.dp, bottom = 6.dp),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-                if (index < playlists.lastIndex) {
-                    HorizontalDivider(
-                        modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
-                        thickness = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outline,
+            }
+            if (data.tracks.isNotEmpty()) {
+                header("songs") { stringResource(Res.string.search_spotify_songs) }
+                itemsIndexed(data.tracks.take(8), key = { i, t -> "spotify_track_" + t.id + "_" + i }) { _, track ->
+                    BrowseRow(
+                        item = BrowseItem(
+                            browseId = "spotify:track:" + track.id,
+                            title = track.title,
+                            subtitle = listOfNotNull(track.artist.ifBlank { null }, track.album).joinToString(" · "),
+                            thumbnailUrl = track.imageUrl,
+                            type = BrowseType.OTHER,
+                        ),
+                        onClick = { onTrackClick(track) },
                     )
+                }
+            }
+            if (data.artists.isNotEmpty()) {
+                header("artists") { stringResource(Res.string.search_spotify_artists) }
+                itemsIndexed(data.artists.take(6), key = { i, a -> "spotify_artist_" + a.id + "_" + i }) { _, artist ->
+                    BrowseRow(
+                        item = BrowseItem(
+                            browseId = "spotify:artist:" + artist.id,
+                            title = artist.name,
+                            subtitle = "",
+                            thumbnailUrl = artist.imageUrl,
+                            type = BrowseType.ARTIST,
+                        ),
+                        onClick = { onArtistClick(artist) },
+                    )
+                }
+            }
+            if (data.albums.isNotEmpty()) {
+                header("albums") { stringResource(Res.string.search_spotify_albums) }
+                itemsIndexed(data.albums.take(6), key = { i, a -> "spotify_album_" + a.id + "_" + i }) { _, album ->
+                    BrowseRow(
+                        item = BrowseItem(
+                            browseId = "spotify:album:" + album.id,
+                            title = album.name,
+                            subtitle = listOfNotNull(album.artist, album.year?.toString()).joinToString(" · "),
+                            thumbnailUrl = album.imageUrl,
+                            type = BrowseType.ALBUM,
+                        ),
+                        onClick = { onAlbumClick(album) },
+                    )
+                }
+            }
+            if (data.playlists.isNotEmpty()) {
+                header("playlists") { stringResource(Res.string.search_spotify_playlists) }
+                itemsIndexed(
+                    items = data.playlists,
+                    key = { index, playlist -> "spotify_" + playlist.id + "_" + index },
+                ) { index, playlist ->
+                    BrowseRow(
+                        item = BrowseItem(
+                            browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+                            title = playlist.name,
+                            subtitle = playlist.owner.orEmpty(),
+                            thumbnailUrl = playlist.imageUrl,
+                            type = BrowseType.PLAYLIST,
+                        ),
+                        onClick = { onPlaylistClick(playlist) },
+                    )
+                    if (index < data.playlists.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                    }
                 }
             }
         }

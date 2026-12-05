@@ -260,8 +260,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * something has been asked; an error when there is no Spotify session or
      * Spotify refused the query.
      */
-    private val _spotifyHits = MutableStateFlow<UiState<List<SpotifyPlaylist>>?>(null)
-    val spotifyHits: StateFlow<UiState<List<SpotifyPlaylist>>?> = _spotifyHits.asStateFlow()
+    private val _spotifyHits = MutableStateFlow<UiState<com.bocchi.player.data.spotify.SpotifySearchResults>?>(null)
+    val spotifyHits: StateFlow<UiState<com.bocchi.player.data.spotify.SpotifySearchResults>?> = _spotifyHits.asStateFlow()
     private var spotifySearchJob: Job? = null
 
     /**
@@ -2798,6 +2798,45 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _spotifyHits.value = attempt.fold(
                 onSuccess = { UiState.Success(it) },
                 onFailure = { UiState.Error(text(R.string.search_spotify_unreachable)) },
+            )
+        }
+    }
+
+    /**
+     * Spotify itself is browse-only here, so a Spotify song plays as its
+     * YouTube Music match (the same matcher the playlist pages use). [onResult]
+     * gets null when nothing matched.
+     */
+    fun playSpotifyTrack(track: com.bocchi.player.data.spotify.SpotifyTrack, onResult: (Song?) -> Unit) {
+        viewModelScope.launch {
+            val match = runCatching { SpotifyImporter.matchTrack(track) }.getOrNull()
+            onResult(match?.copy(thumbnailUrl = match.thumbnailUrl ?: track.imageUrl))
+        }
+    }
+
+    /**
+     * Opens the YouTube Music artist or album that is [name] (and [byArtist]
+     * for an album): Spotify's own artist and album pages are not available
+     * here. Calls [onMiss] when YouTube Music has no such page.
+     */
+    fun openMatchedSpotifyBrowse(name: String, byArtist: String?, artist: Boolean, imageUrl: String?, onMiss: () -> Unit) {
+        viewModelScope.launch {
+            val query = if (artist) name else listOfNotNull(name, byArtist).joinToString(" ")
+            val wanted = if (artist) BrowseType.ARTIST else BrowseType.ALBUM
+            val hits = runCatching {
+                YtMusicRepository.search(query, if (artist) SearchFilter.ARTISTS else SearchFilter.ALBUMS).getOrNull()
+            }.getOrNull()?.filterIsInstance<SearchResult.Browse>()?.map { it.item }?.filter { it.type == wanted }.orEmpty()
+            val pick = hits.firstOrNull { it.title.equals(name, ignoreCase = true) } ?: hits.firstOrNull()
+            if (pick == null) {
+                onMiss()
+                return@launch
+            }
+            openDetail(
+                browseId = pick.browseId,
+                title = pick.title,
+                subtitle = pick.subtitle,
+                thumbnailUrl = pick.thumbnailUrl ?: imageUrl,
+                type = wanted,
             )
         }
     }

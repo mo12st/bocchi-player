@@ -327,4 +327,8 @@
     <string name="eight_d_arc">قوس</string>
     <string name="eight_d_figure_eight">شكل ٨</string>
     <string name="eight_d_drift">انسياب</string>
+    <string name="search_spotify_songs">أغاني</string>
+    <string name="search_spotify_artists">فنانين</string>
+    <string name="search_spotify_albums">ألبومات</string>
+    <string name="search_spotify_playlists">قوائم تشغيل</string>
 </resources>

@@ -37,6 +37,22 @@ data class SpotifyPlaylist(
 /** One row of Spotify's own home: a titled shelf of playlists (Made for you, Daily Mixes and the like). */
 data class SpotifyShelf(val title: String, val items: List<SpotifyPlaylist>)
 
+/** An artist hit from Spotify search; Spotify has no artist page in this app, so it is matched by name. */
+data class SpotifyArtistHit(val id: String, val name: String, val imageUrl: String?)
+
+/** An album hit from Spotify search. */
+data class SpotifyAlbumHit(val id: String, val name: String, val artist: String?, val year: Int?, val imageUrl: String?)
+
+/** Everything one Spotify search answer carries: playlists, songs, artists and albums. */
+data class SpotifySearchResults(
+    val playlists: List<SpotifyPlaylist>,
+    val tracks: List<SpotifyTrack>,
+    val artists: List<SpotifyArtistHit>,
+    val albums: List<SpotifyAlbumHit>,
+) {
+    val isEmpty: Boolean get() = playlists.isEmpty() && tracks.isEmpty() && artists.isEmpty() && albums.isEmpty()
+}
+
 data class SpotifyTrack(
     val id: String,
     val title: String,
@@ -311,7 +327,7 @@ object SpotifyLibrary {
      * a search that cannot answer is an absent group, not an error over the
      * page.
      */
-    suspend fun search(term: String): List<SpotifyPlaylist> = withContext(Dispatchers.IO) {
+    suspend fun search(term: String): SpotifySearchResults = withContext(Dispatchers.IO) {
         val variables = buildJsonObject {
             put("searchTerm", term)
             put("offset", 0)
@@ -331,7 +347,7 @@ object SpotifyLibrary {
         // Never skip the call: a query that cannot be asked has to fail out loud
         // rather than look like an empty result. [gql] swaps in the live hash and
         // retries when this one has been rotated.
-        parseSearchPlaylists(gql(SEARCH_OPERATION, liveHashes[SEARCH_OPERATION] ?: SEARCH, variables, authHeaders()))
+        parseSearchAll(gql(SEARCH_OPERATION, liveHashes[SEARCH_OPERATION] ?: SEARCH, variables, authHeaders()))
     }
 
     private suspend fun apiGet(path: String): JsonObject {
@@ -434,6 +450,71 @@ internal fun parseSearchPlaylists(root: JsonObject): List<SpotifyPlaylist> {
             imageUrl = coverUrl(data.obj("images")),
         )
     }
+}
+
+/** The widest image in a `sources` array (a track's cover art or an artist's avatar). */
+private fun widestSource(sources: JsonArray?): String? = sources
+    ?.mapNotNull { source ->
+        val url = source.jsonObject.str("url") ?: return@mapNotNull null
+        url to (source.jsonObject.int("width") ?: 0)
+    }
+    ?.maxByOrNull { it.second }
+    ?.first
+
+/**
+ * All four groups of Spotify's search answer: playlists, `tracksV2`, `artists`
+ * and `albumsV2` under `data.searchV2`. A group that is missing or shaped
+ * differently is empty, never an error; entries without a name or uri are dropped.
+ */
+internal fun parseSearchAll(root: JsonObject): SpotifySearchResults {
+    val search = root.obj("data")?.obj("searchV2")
+    val tracks = search?.obj("tracksV2")?.arr("items").orEmpty().mapNotNull { element ->
+        val data = element.jsonObject.obj("item")?.obj("data") ?: element.jsonObject.obj("data") ?: return@mapNotNull null
+        val uri = data.str("uri")?.takeIf { it.startsWith("spotify:track:") } ?: return@mapNotNull null
+        val name = data.str("name").orEmpty().ifBlank { return@mapNotNull null }
+        if (data.obj("playability")?.get("playable")?.jsonPrimitive?.contentOrNull == "false") return@mapNotNull null
+        val album = data.obj("albumOfTrack")
+        SpotifyTrack(
+            id = uri.substringAfterLast(":"),
+            title = name,
+            artist = data.obj("artists")?.arr("items").orEmpty().mapNotNull { artist ->
+                artist.jsonObject.obj("profile")?.str("name")?.takeIf { it.isNotBlank() }
+            }.joinToString(", "),
+            album = album?.str("name"),
+            durationMs = data.obj("duration")?.int("totalMilliseconds") ?: 0,
+            imageUrl = widestSource(album?.obj("coverArt")?.arr("sources")),
+        )
+    }
+    val artists = search?.obj("artists")?.arr("items").orEmpty().mapNotNull { element ->
+        val data = element.jsonObject.obj("data") ?: return@mapNotNull null
+        val uri = data.str("uri")?.takeIf { it.startsWith("spotify:artist:") } ?: return@mapNotNull null
+        val name = data.obj("profile")?.str("name").orEmpty().ifBlank { return@mapNotNull null }
+        SpotifyArtistHit(
+            id = uri.substringAfterLast(":"),
+            name = name,
+            imageUrl = widestSource(data.obj("visuals")?.obj("avatarImage")?.arr("sources")),
+        )
+    }
+    val albums = search?.obj("albumsV2")?.arr("items").orEmpty().mapNotNull { element ->
+        val data = element.jsonObject.obj("data") ?: return@mapNotNull null
+        val uri = data.str("uri")?.takeIf { it.startsWith("spotify:album:") } ?: return@mapNotNull null
+        val name = data.str("name").orEmpty().ifBlank { return@mapNotNull null }
+        SpotifyAlbumHit(
+            id = uri.substringAfterLast(":"),
+            name = name,
+            artist = data.obj("artists")?.arr("items").orEmpty().mapNotNull { artist ->
+                artist.jsonObject.obj("profile")?.str("name")?.takeIf { it.isNotBlank() }
+            }.joinToString(", ").ifBlank { null },
+            year = data.obj("date")?.int("year"),
+            imageUrl = widestSource(data.obj("coverArt")?.arr("sources")),
+        )
+    }
+    return SpotifySearchResults(
+        playlists = if (search == null) emptyList() else parseSearchPlaylists(root),
+        tracks = tracks,
+        artists = artists,
+        albums = albums,
+    )
 }
 
 /** The playlists kept, the library's total, and how many entries the page held before filtering. */

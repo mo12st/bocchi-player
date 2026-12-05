@@ -1671,4 +1671,5 @@
     <string name="update_hint">بينزّل ملف APK ويتأكد من SHA-256. بعدها أندرويد هيظهر شاشة التثبيت بتاعته، وبوتشي محتاج إذن «تثبيت التطبيقات غير المعروفة» مرة واحدة.</string>
     <string name="update_ready_hint">اتنزّل واتأكدنا منه. أندرويد هيطلب منك تأكيد التثبيت.</string>
     <string name="update_no_apk">الإصدار ده مفيهوش APK لجهازك. اضغط لفتح صفحة الإصدار.</string>
+    <string name="spotify_no_match">معرفتش ألاقي ده على YouTube Music.</string>
 </resources>

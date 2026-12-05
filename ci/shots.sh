@@ -269,13 +269,28 @@ fi
 # with the sign-in page on screen. "Recently added" only exists on Home.
 HOME_UP=0
 for i in $(seq 1 12); do
-  if dump_ui /tmp/ui.xml && grep -q "Recently added" /tmp/ui.xml && ! grep -qE "Your name|What should we call you|Skip, use my own|Connect your|Your music, on your" /tmp/ui.xml; then HOME_UP=1; break; fi
+  if dump_ui /tmp/ui.xml \
+     && ! grep -qE "Your name|What should we call you|Skip, use my own|Connect your|Your music, on your" /tmp/ui.xml \
+     && { grep -q "Recently added" /tmp/ui.xml || { grep -q "Explore" /tmp/ui.xml && grep -q "Radio" /tmp/ui.xml; }; }; then
+    HOME_UP=1; break
+  fi
   sleep 5
 done
 echo "home_up=$HOME_UP" > shots/home_reached.txt
 sleep 4
 adb exec-out screencap -p > shots/02_home.png
 adb shell uiautomator dump /sdcard/ui2a.xml; adb pull /sdcard/ui2a.xml shots/ui2a.xml || true
+
+# The Library tab while the catalogue is the phone's own files: this is the page
+# the letter strip lives on, and nothing else in the script ever opens it with
+# the network up. The source-switch block at the end runs offline, where a tap
+# on another source lands on a sign-in page instead.
+tap_text "Library" || true
+sleep 6
+adb exec-out screencap -p > shots/02_local_library.png
+dump_ui shots/ui_local_library.xml || true
+tap_text "Home" || true
+sleep 4
 
 # Play a track from Home's own shelf, and prove it started.
 wait_playing shots/playback.txt "Afterglow"
@@ -348,6 +363,13 @@ adb shell "cmd locale set-app-locales $P --locales ar-EG" || adb shell "settings
 adb shell am force-stop $P; adb shell am start -n $P/com.bocchi.player.MainActivity; sleep 22
 adb exec-out screencap -p > shots/04_arabic_home.png
 adb shell uiautomator dump /sdcard/ui_ar.xml; adb pull /sdcard/ui_ar.xml shots/ui_arabic_home.xml || true
+# The Local library in Arabic: the strip's letters and its side in a right to
+# left layout are the point of this one.
+tap_text "المكتبة" || tap_text "Library" || true
+sleep 6
+adb exec-out screencap -p > shots/04f_arabic_library.png
+tap_text "الرئيسية" || tap_text "Home" || true
+sleep 4
 tap_mini_player "Afterglow" || true
 sleep 8
 adb exec-out screencap -p > shots/04b_arabic_now_playing.png

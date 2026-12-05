@@ -4195,9 +4195,11 @@ private fun BocchiApp(
                             detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
                             detail != null -> detail.title
                             selectedMoodGenre != null -> selectedMoodGenre?.title.orEmpty()
-                            else -> tabs[selectedTab].let {
+                            // Search is a fifth page with no bottom tab, so the
+                            // index can run past the tab list.
+                            else -> tabs.getOrNull(selectedTab)?.let {
                                 if (it.label == "Play") stringResource(R.string.listen_now) else it.label
-                            }
+                            } ?: searchLabel
                         }
                     },
                     // Every page, in either material, uses separated floating

@@ -1,0 +1,74 @@
+name: Bocchi release-mode test build
+on:
+  push:
+    branches: [bocchi-build]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: bocchi-build }
+      - uses: actions/setup-java@v4
+        with: { java-version: '17', distribution: temurin, cache: gradle }
+      - name: Signing key and local.properties
+        run: |
+          touch local.properties
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > bocchi-release.jks
+          {
+            echo "storeFile=bocchi-release.jks"
+            echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}"
+            echo "keyAlias=${{ secrets.KEY_ALIAS }}"
+            echo "keyPassword=${{ secrets.KEY_PASSWORD }}"
+          } > keystore.properties
+      - name: Build prod release (R8, resource shrinking, signed)
+        run: chmod +x gradlew && ./gradlew :app:assembleProdRelease --no-daemon --stacktrace
+      - name: Sizes
+        run: ls -l app/build/outputs/apk/prod/release/ | tee release_sizes.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bocchi-release
+          path: |
+            app/build/outputs/apk/prod/release/*.apk
+            app/build/outputs/mapping/prodRelease/mapping.txt
+            release_sizes.txt
+          if-no-files-found: error
+  shots:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: bocchi-build }
+      - uses: actions/download-artifact@v4
+        with: { name: bocchi-release, path: dl }
+      - name: Place release APKs
+        run: |
+          mkdir -p app/build/outputs/apk/prod/release
+          cp dl/*.apk app/build/outputs/apk/prod/release/ || cp dl/app/build/outputs/apk/prod/release/*.apk app/build/outputs/apk/prod/release/
+          ls -l app/build/outputs/apk/prod/release/
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Make test music
+        run: |
+          sudo timeout 240 apt-get install -y -qq --no-install-recommends ffmpeg || (sudo timeout 120 apt-get update -qq && sudo timeout 240 apt-get install -y -qq --no-install-recommends ffmpeg)
+          bash ci/make_music.sh
+      - name: Emulator screenshots on the release build
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          APK_VARIANT: release
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: bash ci/shots.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bocchi-release-screenshots
+          path: shots/*

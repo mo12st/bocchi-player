@@ -323,9 +323,16 @@ object LyricsTranslation {
             out += answer
         }
         if (out.size != slots.size) return Result.Unavailable
-        writeMasri(key, out)
-        return Result.Translated(rebuild(lines, slots, out), "und", fromCache = false)
+        val clean = out.map(::stripGloss)
+        writeMasri(key, clean)
+        return Result.Translated(rebuild(lines, slots, clean), "und", fromCache = false)
     }
+
+    private val glossRegex = Regex("\\s*(\\[[^\\]]*]|\\([^)]*\\)|（[^）]*）)")
+
+    /** Drops any bracketed or parenthetical gloss the model added; keeps the line if nothing else is left. */
+    internal fun stripGloss(line: String): String =
+        line.replace(glossRegex, "").trim().ifBlank { line.trim() }
 
     /** One request for these lines, retried once after a refusal or the rate limit. */
     private suspend fun askMasri(texts: List<String>): List<String>? {
@@ -371,7 +378,7 @@ object LyricsTranslation {
             append("Names and set English hook phrases may stay in Latin letters when a fan would sing them that way. ")
             append("Line i of your answer must match line i of the song: exactly ").append(n)
             append(" strings, never merge, split, skip or reorder. Reply with ONLY a JSON array of exactly ").append(n)
-            append(" strings, no other text. Add a bracketed note only for a strong idiom that would not be clear alone, a few words at most.\n\n")
+            append(" strings, no other text. One clean poetic line per source line. NEVER add square brackets, parentheses, glosses, explanations or notes of any kind.\n\n")
             texts.forEachIndexed { i, t -> append(i + 1).append(". ").append(t).append('\n') }
         }
     }

@@ -40,7 +40,7 @@ object TrackEnrichment {
 
     private const val TAG = "Enrichment"
     private const val CACHE_FILE = "track_enrichment.json"
-    private const val USER_AGENT = "Bocchi/1.0 ( https://github.com/mo12st/Bocchi )"
+    private const val USER_AGENT = "Bocchi/1.0 ( https://github.com/mo12st/bocchi-player )"
     private const val RATE_LIMIT_MS = 1100L
 
     /** What the services said about one recording. Every field may be null. */

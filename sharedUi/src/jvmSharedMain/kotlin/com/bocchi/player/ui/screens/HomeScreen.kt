@@ -525,9 +525,9 @@ private fun HomeTitle(
 ) {
     val style = MaterialTheme.typography.displayLarge
     val logoHeight = with(LocalDensity.current) { (style.fontSize * LOGO_TO_FONT).toDp() }
-    // The ring mark is the source picker. One tap on the logo opens the three
-    // sources; the name of the one in force sits under the greeting, so the
-    // page always says where it is without a control competing with the feed.
+    // The mark is the source picker. One tap on it opens the three sources; the
+    // name of the one in force sits under the greeting, so the page always says
+    // where it is without a control competing with the feed.
     var pickSource by remember { mutableStateOf(false) }
     val sourceLabel = when (homeSource) {
         HOME_SOURCE_SPOTIFY -> stringResource(Res.string.home_source_spotify)
@@ -555,9 +555,14 @@ private fun HomeTitle(
                 Icon(
                     painter = painterResource(Res.drawable.ic_logo),
                     contentDescription = stringResource(Res.string.home_source_change),
-                    tint = MaterialTheme.colorScheme.primary,
+                    // His mark carries its own coral. No tint, so neither the
+                    // accent palette nor the launcher icon picker repaints it.
+                    tint = Color.Unspecified,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(18.dp))
+                        // Small radius: the mark runs to the edges of its box,
+                        // so an 18.dp rounding would eat the wave tips. This is
+                        // only here to bound the ripple.
+                        .clip(RoundedCornerShape(8.dp))
                         .clickable { pickSource = true }
                         .height(logoHeight * 1.1f)
                         .aspectRatio(LOGO_ASPECT),
@@ -839,7 +844,8 @@ private val AVATAR_ROOM = 52.dp
 private const val LOGO_TO_FONT = 0.9f
 
 /** ic_logo's viewport, 730 x 484. */
-private const val LOGO_ASPECT = 730f / 484f
+// The mark's own bounding box in his source: 99.75 x 112.5, taller than wide.
+private const val LOGO_ASPECT = 99.75f / 112.5f
 
 /**
  * Shared by the home feed, Explore and Library so headings line up across tabs.

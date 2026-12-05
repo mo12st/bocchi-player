@@ -491,10 +491,13 @@ private const val TILE_BLUR_OVERSCAN = 1.5f
 private const val TILE_VEIL_ALPHA = 0.18f
 
 /** The mark's width against the tile's. */
-private const val TILE_LOGO_FRACTION = 0.42f
+// The mark is narrower than the old ring at the same height, so the width
+// fraction drops to keep the height it had.
+private const val TILE_LOGO_FRACTION = 0.247f
 
 /** ic_logo's viewport, 730 x 484 — see HomeTitle. */
-private const val LOGO_ASPECT = 730f / 484f
+// The mark's own bounding box: 99.75 x 112.5, taller than wide.
+private const val LOGO_ASPECT = 99.75f / 112.5f
 
 /** One fixed width on every screen; about one and a half Home cards. */
 private val FEATURE_CARD_WIDTH = 240.dp

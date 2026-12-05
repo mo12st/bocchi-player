@@ -1661,7 +1661,7 @@
     <string name="lyrics_and_translation">الكلمات والترجمة</string>
     <string name="settings_about">عن التطبيق</string>
     <string name="settings_license">الرخصة</string>
-    <string name="settings_license_value">GPLv3، مبني على BitChord</string>
+    <string name="settings_license_value">رخصة GPLv3</string>
     <string name="color_theme_spotify">أخضر وأسود</string>
     <string name="color_theme_apple">أبيض وأحمر</string>
     <string name="color_theme_ytmusic">أسود وأحمر</string>

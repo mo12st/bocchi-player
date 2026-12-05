@@ -1634,7 +1634,7 @@
     <string name="lyrics_and_translation">Lyrics and translation</string>
     <string name="settings_about">About</string>
     <string name="settings_license">License</string>
-    <string name="settings_license_value">GPLv3, based on BitChord</string>
+    <string name="settings_license_value">GPLv3</string>
     <string name="color_theme_spotify">Green and black</string>
     <string name="color_theme_apple">White and red</string>
     <string name="color_theme_ytmusic">Black and red</string>

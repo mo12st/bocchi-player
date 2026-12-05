@@ -77,6 +77,25 @@ tap_text() {  # $1 = text, optional $2 = min y percentage
   return 0
 }
 
+# Waits until the app's window is the focused one, not just until `am start`
+# returns. On a slow cold start the launcher stays in front for a minute or
+# more; every dump and tap then lands on the launcher, the onboarding walk
+# concludes the onboarding is already gone, and the run ends up with pictures
+# of the launcher. Says how long it took so a slow start is visible.
+wait_for_app() {
+  local waited=0
+  while [ $waited -lt 240 ]; do
+    if adb shell dumpsys window 2>/dev/null | grep -q "mCurrentFocus.*com.bocchi.player"; then
+      echo "app_in_front_after=${waited}s" >> shots/startup_wait.txt
+      return 0
+    fi
+    sleep 5
+    waited=$((waited + 5))
+  done
+  echo "app_in_front_after=timeout" >> shots/startup_wait.txt
+  return 1
+}
+
 # The mini player sits over the bottom of the page, above the tab bar.
 tap_mini_player() { tap_text "$1" 70; }
 
@@ -184,7 +203,8 @@ adb logcat -c
 mark_onboarding_done && echo "onboarding: pref set" > shots/onboarding.txt || echo "onboarding: pref failed" > shots/onboarding.txt
 
 adb shell am start -n $P/com.bocchi.player.MainActivity
-sleep 22
+wait_for_app || true
+sleep 8
 adb exec-out screencap -p > shots/01_first_launch.png
 adb shell uiautomator dump /sdcard/ui1.xml; adb pull /sdcard/ui1.xml shots/ui1.xml || true
 
@@ -357,7 +377,8 @@ cat /tmp/ping.txt >> shots/airplane_network.txt || true
 adb shell am force-stop $P
 adb logcat -c
 adb shell am start -n $P/com.bocchi.player.MainActivity
-sleep 26
+wait_for_app || true
+sleep 8
 adb exec-out screencap -p > shots/10_airplane_launch.png
 adb shell uiautomator dump /sdcard/ui10.xml; adb pull /sdcard/ui10.xml shots/ui_airplane_launch.xml || true
 sleep 6
@@ -444,3 +465,6 @@ ls -la shots
 
 # Fail the run if the real first launch died, after every artifact is written.
 grep -qx "alive=1" shots/real_first_launch.txt || { echo "REAL FIRST LAUNCH DIED"; exit 1; }
+# And fail it if Home never came up: a run that only ever saw the onboarding or
+# the launcher proves nothing, and used to pass with every shot worthless.
+grep -qx "home_up=1" shots/home_reached.txt || { echo "HOME NEVER CAME UP"; exit 1; }

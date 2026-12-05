@@ -42,9 +42,26 @@ echo "screen ${W}x${H}" > shots/screen.txt
 # screen (used to pick the mini player's copy of a title over the shelf's own).
 # The smallest matching node wins: Compose reports the whole row and the label
 # inside it, and the label is the one whose centre is really on the control.
+# Dumps the UI into $1, retrying. A Compose page that animates never goes idle,
+# and `uiautomator dump` then fails and leaves the *previous* dump in place: the
+# caller reads a stale page as the current one. That is how a run decided the
+# onboarding was already gone while it was on screen. Fresh file or failure.
+dump_ui() {  # $1 = local path to write
+  local i
+  for i in 1 2 3 4 5 6; do
+    rm -f "$1"
+    if adb shell uiautomator dump /sdcard/ui_dump.xml 2>&1 | grep -qi "dumped to"; then
+      if adb pull /sdcard/ui_dump.xml "$1" >/dev/null 2>&1 && [ -s "$1" ]; then
+        return 0
+      fi
+    fi
+    sleep 2
+  done
+  return 1
+}
+
 tap_node() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1 || return 1
+  dump_ui /tmp/ui.xml || return 1
   python3 - "$1" "${2:-0}" "$H" <<'PY'
 import sys, re, xml.etree.ElementTree as ET
 want = sys.argv[1].lower()
@@ -222,8 +239,10 @@ if grep -q "pref failed" shots/onboarding.txt; then
   echo "onboarding walk: start" >> shots/onboarding.txt
   # Home stays composed under the onboarding pages, so "Recently added" alone
   # proves nothing here: Home counts only once no onboarding text is on screen.
+  # Only a dump that really came back can say the onboarding is gone. If it
+  # cannot be read, keep walking rather than declaring the page finished.
   onboarding_showing() {
-    adb shell uiautomator dump /sdcard/uiw.xml >/dev/null 2>&1; adb pull /sdcard/uiw.xml /tmp/uiw.xml >/dev/null 2>&1 || return 0
+    dump_ui /tmp/uiw.xml || return 0
     grep -qE "Your name|What should we call you|Skip, use my own|Connect your|Get started|Your music, on your" /tmp/uiw.xml
   }
   for i in $(seq 1 14); do
@@ -250,7 +269,7 @@ fi
 # with the sign-in page on screen. "Recently added" only exists on Home.
 HOME_UP=0
 for i in $(seq 1 12); do
-  if tap_node "Recently added" >/dev/null 2>&1 && ! grep -qE "Your name|What should we call you|Skip, use my own|Connect your|Your music, on your" /tmp/ui.xml; then HOME_UP=1; break; fi
+  if dump_ui /tmp/ui.xml && grep -q "Recently added" /tmp/ui.xml && ! grep -qE "Your name|What should we call you|Skip, use my own|Connect your|Your music, on your" /tmp/ui.xml; then HOME_UP=1; break; fi
   sleep 5
 done
 echo "home_up=$HOME_UP" > shots/home_reached.txt

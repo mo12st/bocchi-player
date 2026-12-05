@@ -3354,6 +3354,12 @@ private fun soundPresetLabel(preset: Int): String = when (preset) {
     SoundPresets.VOCAL -> stringResource(R.string.sound_preset_vocal)
     SoundPresets.NIGHT -> stringResource(R.string.sound_preset_night)
     SoundPresets.KARAOKE -> stringResource(R.string.sound_preset_karaoke)
+    SoundPresets.BRIGHT -> stringResource(R.string.sound_preset_bright)
+    SoundPresets.WARM -> stringResource(R.string.sound_preset_warm)
+    SoundPresets.WIDE -> stringResource(R.string.sound_preset_wide)
+    SoundPresets.MONO -> stringResource(R.string.sound_preset_mono)
+    SoundPresets.LOFI -> stringResource(R.string.sound_preset_lofi)
+    SoundPresets.NOISY -> stringResource(R.string.sound_preset_noisy)
     else -> stringResource(R.string.sound_preset_off)
 }
 

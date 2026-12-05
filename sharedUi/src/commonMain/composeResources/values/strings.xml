@@ -324,4 +324,7 @@
     <string name="shelf_recent_rotation">Recent rotation</string>
     <string name="shelf_your_playlists">Your playlists</string>
     <string name="shelf_recommended_for_today">Recommended for today</string>
+    <string name="eight_d_arc">Arc</string>
+    <string name="eight_d_figure_eight">Figure eight</string>
+    <string name="eight_d_drift">Drift</string>
 </resources>

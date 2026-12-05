@@ -24,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -211,6 +212,7 @@ fun LocalLibraryScreen(
             songStarts = indexStarts,
             songOffset = songOffset,
             listState = listState,
+            songCount = sorted.size,
         )
         }
     }
@@ -230,18 +232,20 @@ private fun AlphabetStrip(
     songStarts: List<Int>,
     songOffset: Int,
     listState: LazyListState,
+    songCount: Int = -1,
 ) {
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = fadeIn() + slideInHorizontally { it / 2 },
-        exit = fadeOut() + slideOutHorizontally { it / 2 },
+        enter = fadeIn(tween(170)) + slideInHorizontally(tween(190)) { it / 2 },
+        exit = fadeOut(tween(150)) + slideOutHorizontally(tween(170)) { it / 2 },
     ) {
         AlphabetIndex(
             letters = letters,
             songStarts = songStarts,
             songOffset = songOffset,
             listState = listState,
+            songCount = songCount,
         )
     }
 }

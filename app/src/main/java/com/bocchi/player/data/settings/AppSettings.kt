@@ -1058,6 +1058,11 @@ object AppSettings {
             likedTitle = context.getString(com.bocchi.player.R.string.auto_liked),
         )
         readAll()
+        // The enabled launcher alias is the truth, not a preference: it is what
+        // the launcher draws, and it survives an update by itself. Read here,
+        // where the Context is, rather than in readAll(), which reload() also
+        // calls without one.
+        appIcon.value = AppIcon.current(context)
         watchConnection(context)
     }
 
@@ -1166,9 +1171,6 @@ object AppSettings {
             ColorTheme.valueOf(prefs.getString(KEY_COLOR_THEME, null) ?: "BOCCHI")
         }.getOrDefault(ColorTheme.BOCCHI)
         customHue.value = prefs.getFloat(KEY_CUSTOM_HUE, 265f).coerceIn(0f, 360f)
-        // The enabled launcher alias is the truth, not a preference: it is what
-        // the launcher draws, and it survives an update by itself.
-        appIcon.value = AppIcon.current(context)
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
         }.getOrDefault(ThemeMode.DARK)

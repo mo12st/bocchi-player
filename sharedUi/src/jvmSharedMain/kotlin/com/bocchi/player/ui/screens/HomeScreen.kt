@@ -538,6 +538,7 @@ private fun HomeTitle(
     val density = LocalDensity.current
     val logoHeight = with(density) { (style.fontSize * LOGO_TO_FONT).toDp() }
     val logoFontSize = with(density) { logoHeight.toSp() }
+    val markHeight = logoHeight * MARK_TO_CAP
     // The wordmark is not the picker any more: the source name under it is, the
     // way his crop has it. One tap there opens the three sources.
     var pickSource by remember { mutableStateOf(false) }
@@ -562,6 +563,18 @@ private fun HomeTitle(
                 .padding(end = AVATAR_ROOM),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // His mark, at the reading start of the wordmark. Sized to the
+            // cap height rather than to the row, so it reads as part of the
+            // word rather than as a badge beside it, and the row does not grow.
+            Icon(
+                painter = painterResource(Res.drawable.ic_logo),
+                contentDescription = null,
+                tint = accentMark(),
+                modifier = Modifier
+                    .height(markHeight)
+                    .width(markHeight * LOGO_ASPECT),
+            )
+            Spacer(Modifier.width(9.dp))
             Wordmark(fontSize = logoFontSize)
             if (replayYear != null) {
                 Spacer(Modifier.width(10.dp))
@@ -937,6 +950,9 @@ private val AVATAR_ROOM = 52.dp
 
 /** The wordmark's height against the heading's font size. */
 private const val LOGO_TO_FONT = 0.9f
+
+/** Inter Heavy's cap height against its font size: the mark is set to this. */
+private const val MARK_TO_CAP = 0.727f
 
 /** ic_logo's viewport, 730 x 484. */
 // The mark's own bounding box in his source: 99.75 x 112.5, taller than wide.

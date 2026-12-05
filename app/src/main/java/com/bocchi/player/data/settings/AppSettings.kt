@@ -1063,6 +1063,16 @@ object AppSettings {
         // where the Context is, rather than in readAll(), which reload() also
         // calls without one.
         appIcon.value = AppIcon.current(context)
+        // The system's remove-animations switch wins over the in-app one: a
+        // phone that asked for no motion gets no motion from this app either.
+        if (android.provider.Settings.Global.getFloat(
+                context.contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            ) == 0f
+        ) {
+            reduceAnimation.value = true
+        }
         watchConnection(context)
     }
 

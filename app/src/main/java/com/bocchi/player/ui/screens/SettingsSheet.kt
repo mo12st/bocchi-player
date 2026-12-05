@@ -165,6 +165,8 @@ import com.bocchi.player.data.settings.AppSettings
 import com.bocchi.player.data.settings.LookCorners
 import com.bocchi.player.data.settings.LookLabels
 import com.bocchi.player.data.settings.LookTypeScale
+import com.bocchi.player.data.settings.ShortTrackFilter
+import com.bocchi.player.data.settings.AppTextScale
 import com.bocchi.player.data.settings.AppTheme
 import com.bocchi.player.data.settings.OutputPcmMode
 import com.bocchi.player.data.settings.BitPerfectMode
@@ -289,6 +291,11 @@ fun SettingsScreen(
     val lookCorners by AppSettings.lookCorners.collectAsStateWithLifecycle()
     val lookLabels by AppSettings.lookLabels.collectAsStateWithLifecycle()
     val lookTypeScale by AppSettings.lookTypeScale.collectAsStateWithLifecycle()
+    val textScale by AppSettings.textScale.collectAsStateWithLifecycle()
+    val highContrast by AppSettings.highContrast.collectAsStateWithLifecycle()
+    val pauseOnUnplug by AppSettings.pauseOnUnplug.collectAsStateWithLifecycle()
+    val keepPlayerAwake by AppSettings.keepPlayerAwake.collectAsStateWithLifecycle()
+    val hideShortTracks by AppSettings.hideShortTracks.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
@@ -666,6 +673,16 @@ fun SettingsScreen(
                     onClick = { AppSettings.setFilterNonMusicAudio(!filterNonMusicAudio) },
                 )
             }
+            val hideShortTitle = stringResource(R.string.hide_short_tracks)
+            row(hideShortTitle, "short", "clips", "interludes", "duration") {
+                SettingsRow(icon = SfIcons.FilterAlt, title = hideShortTitle)
+                SegmentedControl(
+                    options = ShortTrackFilter.entries.map { it.localizedLabel() },
+                    selectedIndex = ShortTrackFilter.entries.indexOf(hideShortTracks),
+                    onSelect = { AppSettings.setHideShortTracks(ShortTrackFilter.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
         }
 
         val cacheUnlimited = cacheLimitBytes == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES
@@ -961,6 +978,36 @@ fun SettingsScreen(
                         )
                     }
                 }
+            }
+            val pauseUnplugTitle = stringResource(R.string.pause_on_unplug)
+            row(pauseUnplugTitle, "headphones", "unplug", "cable", "speaker") {
+                SettingsRow(
+                    icon = SfIcons.Waves,
+                    title = pauseUnplugTitle,
+                    subtitle = stringResource(R.string.pause_on_unplug_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = pauseOnUnplug,
+                            onCheckedChange = AppSettings::setPauseOnUnplug,
+                        )
+                    },
+                    onClick = { AppSettings.setPauseOnUnplug(!pauseOnUnplug) },
+                )
+            }
+            val keepAwakeTitle = stringResource(R.string.keep_screen_awake)
+            row(keepAwakeTitle, "screen", "awake", "sleep", "display") {
+                SettingsRow(
+                    icon = SfIcons.Appearance,
+                    title = keepAwakeTitle,
+                    subtitle = stringResource(R.string.keep_screen_awake_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = keepPlayerAwake,
+                            onCheckedChange = AppSettings::setKeepPlayerAwake,
+                        )
+                    },
+                    onClick = { AppSettings.setKeepPlayerAwake(!keepPlayerAwake) },
+                )
             }
             val automixTitle = stringResource(R.string.automix)
             val artTransitionTitle = stringResource(R.string.automix_art_transition)
@@ -1298,6 +1345,31 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setReduceAnimation(!reduceAnimation) },
+                )
+            }
+            val highContrastTitle = stringResource(R.string.high_contrast)
+            row(highContrastTitle, "contrast", "sunlight", "accessibility") {
+                SettingsRow(
+                    icon = SfIcons.Appearance,
+                    title = highContrastTitle,
+                    subtitle = stringResource(R.string.high_contrast_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = highContrast,
+                            onCheckedChange = AppSettings::setHighContrast,
+                        )
+                    },
+                    onClick = { AppSettings.setHighContrast(!highContrast) },
+                )
+            }
+            val textSizeTitle = stringResource(R.string.text_size)
+            row(textSizeTitle, "text", "size", "font", "bigger", "accessibility") {
+                SettingsRow(icon = SfIcons.Font, title = textSizeTitle)
+                SegmentedControl(
+                    options = AppTextScale.entries.map { it.localizedLabel() },
+                    selectedIndex = AppTextScale.entries.indexOf(textScale),
+                    onSelect = { AppSettings.setTextScale(AppTextScale.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
             val reduceDynamicBlurTitle = stringResource(R.string.reduce_dynamic_blur)
@@ -2362,6 +2434,25 @@ private fun AppTheme.localizedLabel(): String = stringResource(
         AppTheme.PAPER -> R.string.app_theme_paper
         AppTheme.GLASS -> R.string.app_theme_glass
         AppTheme.POSTER -> R.string.app_theme_poster
+    },
+)
+
+@Composable
+private fun ShortTrackFilter.localizedLabel(): String = stringResource(
+    when (this) {
+        ShortTrackFilter.OFF -> R.string.off
+        ShortTrackFilter.UNDER_30 -> R.string.hide_short_tracks_30
+        ShortTrackFilter.UNDER_60 -> R.string.hide_short_tracks_60
+    },
+)
+
+@Composable
+private fun AppTextScale.localizedLabel(): String = stringResource(
+    when (this) {
+        AppTextScale.SMALL -> R.string.text_size_small
+        AppTextScale.DEFAULT -> R.string.text_size_default
+        AppTextScale.LARGE -> R.string.text_size_large
+        AppTextScale.LARGER -> R.string.text_size_larger
     },
 )
 

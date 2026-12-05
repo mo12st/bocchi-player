@@ -12,12 +12,15 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import com.bocchi.player.data.settings.AppTheme
 import com.bocchi.player.data.settings.LookCorners
 import com.bocchi.player.data.settings.LookLabels
 import com.bocchi.player.data.settings.LookTypeScale
+import com.bocchi.player.data.settings.AppTextScale
 import com.bocchi.player.ui.theme.LocalCardRadius
 import com.bocchi.player.ui.theme.LocalHeadingScale
 import com.bocchi.player.ui.theme.LocalHeadingWeight
@@ -342,14 +345,28 @@ fun BocchiTheme(
     lookCorners: LookCorners = LookCorners.THEME,
     lookLabels: LookLabels = LookLabels.THEME,
     lookTypeScale: LookTypeScale = LookTypeScale.THEME,
+    textScale: AppTextScale = AppTextScale.DEFAULT,
+    highContrast: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val look = remember(appTheme) { lookFor(appTheme) }
     // A look that pins its own light or dark wins over the phone's setting:
     // Paper is a page and Poster is printed, whatever the system says.
     val dark = look.dark ?: darkTheme
-    val scheme = remember(dark, colorTheme, customHue, appTheme) {
-        lookScheme(colorSchemeFor(colorTheme, dark, customHue), look)
+    val scheme = remember(dark, colorTheme, customHue, appTheme, highContrast) {
+        val themed = lookScheme(colorSchemeFor(colorTheme, dark, customHue), look)
+        // High contrast lifts the muted greys to the scheme's own text colour
+        // and strengthens the lines between surfaces. Nothing moves, only how
+        // strongly it is drawn.
+        if (highContrast) {
+            themed.copy(
+                onSurfaceVariant = themed.onSurface,
+                outline = themed.onSurface.copy(alpha = 0.55f),
+                outlineVariant = themed.onSurface.copy(alpha = 0.35f),
+            )
+        } else {
+            themed
+        }
     }
     // The look decides these three; a setting on top of it can override any of
     // them without changing anything else the look does, which is why they are
@@ -384,7 +401,14 @@ fun BocchiTheme(
             LookTypeScale.LARGER -> 1.14f
         }
     }
+    // One text scale over the whole app: the density keeps its pixel ratio and
+    // only the font scale moves, so nothing but text changes size.
+    val density = LocalDensity.current
+    val scaledDensity = remember(density, textScale) {
+        Density(density.density, density.fontScale * textScale.scale)
+    }
     CompositionLocalProvider(
+        LocalDensity provides scaledDensity,
         LocalCardRadius provides cardRadius,
         LocalBarCorner provides barCorner,
         LocalSectionLabelCaps provides labelCaps,

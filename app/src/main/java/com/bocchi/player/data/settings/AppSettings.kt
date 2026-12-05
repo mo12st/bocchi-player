@@ -160,6 +160,12 @@ enum class LookLabels { THEME, CAPS, NORMAL }
 /** Section heading size, relative to the look's own: [THEME] follows the look. */
 enum class LookTypeScale { THEME, SMALLER, LARGER }
 
+/** Hide tracks shorter than [seconds] from the local library and the downloads list. */
+enum class ShortTrackFilter(val seconds: Int) { OFF(0), UNDER_30(30), UNDER_60(60) }
+
+/** One scale over every text size in the app, on top of the phone's own font size. */
+enum class AppTextScale(val scale: Float) { SMALL(0.9f), DEFAULT(1f), LARGE(1.12f), LARGER(1.24f) }
+
 /**
  * How the app's SF Pro Display is set. [DEFAULT] draws each weight one cut
  * lighter and spaces it to Apple Music's own screens; [LEGACY] is the cut the
@@ -499,6 +505,19 @@ object AppSettings {
     val lookCorners = MutableStateFlow(LookCorners.THEME)
     val lookLabels = MutableStateFlow(LookLabels.THEME)
     val lookTypeScale = MutableStateFlow(LookTypeScale.THEME)
+    /**
+     * Pause when headphones are unplugged. On is what the player has always
+     * done; off keeps the music going through the phone's own speaker.
+     */
+    val pauseOnUnplug = MutableStateFlow(true)
+    /** Keep the screen awake while Now Playing is open. */
+    val keepPlayerAwake = MutableStateFlow(false)
+    /** Hide tracks shorter than this from the local library and the downloads list. */
+    val hideShortTracks = MutableStateFlow(ShortTrackFilter.OFF)
+    /** One scale over every text size, on top of the phone's own font size. */
+    val textScale = MutableStateFlow(AppTextScale.DEFAULT)
+    /** Stronger text and outlines, for sunlight and for anyone who needs it. */
+    val highContrast = MutableStateFlow(false)
     /**
      * Which home-screen icon the user picked. A mirror of the enabled
      * launcher alias — see [AppIcon] — kept here so the settings row can
@@ -1215,6 +1234,15 @@ object AppSettings {
         lookTypeScale.value = runCatching {
             LookTypeScale.valueOf(prefs.getString(KEY_LOOK_TYPE_SCALE, null) ?: LookTypeScale.THEME.name)
         }.getOrDefault(LookTypeScale.THEME)
+        pauseOnUnplug.value = prefs.getBoolean(KEY_PAUSE_ON_UNPLUG, true)
+        keepPlayerAwake.value = prefs.getBoolean(KEY_KEEP_SCREEN_AWAKE, false)
+        hideShortTracks.value = runCatching {
+            ShortTrackFilter.valueOf(prefs.getString(KEY_HIDE_SHORT_TRACKS, null) ?: ShortTrackFilter.OFF.name)
+        }.getOrDefault(ShortTrackFilter.OFF)
+        textScale.value = runCatching {
+            AppTextScale.valueOf(prefs.getString(KEY_TEXT_SCALE, null) ?: AppTextScale.DEFAULT.name)
+        }.getOrDefault(AppTextScale.DEFAULT)
+        highContrast.value = prefs.getBoolean(KEY_HIGH_CONTRAST, false)
         customHue.value = prefs.getFloat(KEY_CUSTOM_HUE, 265f).coerceIn(0f, 360f)
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
@@ -1712,6 +1740,31 @@ object AppSettings {
     fun setLookTypeScale(value: LookTypeScale) {
         lookTypeScale.value = value
         prefs.edit().putString(KEY_LOOK_TYPE_SCALE, value.name).apply()
+    }
+
+    fun setPauseOnUnplug(value: Boolean) {
+        pauseOnUnplug.value = value
+        prefs.edit().putBoolean(KEY_PAUSE_ON_UNPLUG, value).apply()
+    }
+
+    fun setKeepPlayerAwake(value: Boolean) {
+        keepPlayerAwake.value = value
+        prefs.edit().putBoolean(KEY_KEEP_SCREEN_AWAKE, value).apply()
+    }
+
+    fun setHideShortTracks(value: ShortTrackFilter) {
+        hideShortTracks.value = value
+        prefs.edit().putString(KEY_HIDE_SHORT_TRACKS, value.name).apply()
+    }
+
+    fun setTextScale(value: AppTextScale) {
+        textScale.value = value
+        prefs.edit().putString(KEY_TEXT_SCALE, value.name).apply()
+    }
+
+    fun setHighContrast(value: Boolean) {
+        highContrast.value = value
+        prefs.edit().putBoolean(KEY_HIGH_CONTRAST, value).apply()
     }
 
     fun setColorTheme(value: ColorTheme) {
@@ -2695,6 +2748,11 @@ object AppSettings {
     private const val KEY_LOOK_CORNERS = "look_corners"
     private const val KEY_LOOK_LABELS = "look_labels"
     private const val KEY_LOOK_TYPE_SCALE = "look_type_scale"
+    private const val KEY_PAUSE_ON_UNPLUG = "pause_on_unplug"
+    private const val KEY_KEEP_SCREEN_AWAKE = "keep_screen_awake"
+    private const val KEY_HIDE_SHORT_TRACKS = "hide_short_tracks"
+    private const val KEY_TEXT_SCALE = "text_scale"
+    private const val KEY_HIGH_CONTRAST = "high_contrast"
     private const val KEY_CUSTOM_HUE = "custom_hue"
     private const val KEY_APP_FONT = "app_font"
     private const val KEY_AUTOPLAY = "autoplay"

@@ -166,6 +166,7 @@ import kotlinx.coroutines.withContext
 import com.bocchi.player.data.model.durationMillis
 import com.bocchi.player.data.scrobbling.LastFM
 import com.bocchi.player.data.settings.AppSettings
+import com.bocchi.player.data.settings.AppTextScale
 import com.bocchi.player.data.settings.AppTheme
 import com.bocchi.player.data.settings.LookCorners
 import com.bocchi.player.data.settings.LookLabels
@@ -461,6 +462,12 @@ class MainActivity : AppCompatActivity() {
         intent.getStringExtra("bocchi_heading")?.let { name ->
             runCatching { LookTypeScale.valueOf(name) }.getOrNull()?.let(AppSettings::setLookTypeScale)
         }
+        intent.getStringExtra("bocchi_text")?.let { name ->
+            runCatching { AppTextScale.valueOf(name) }.getOrNull()?.let(AppSettings::setTextScale)
+        }
+        intent.getStringExtra("bocchi_contrast")?.let { name ->
+            AppSettings.setHighContrast(name == "ON")
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -485,6 +492,8 @@ class MainActivity : AppCompatActivity() {
             val lookCorners by AppSettings.lookCorners.collectAsStateWithLifecycle()
             val lookLabels by AppSettings.lookLabels.collectAsStateWithLifecycle()
             val lookTypeScale by AppSettings.lookTypeScale.collectAsStateWithLifecycle()
+            val textScale by AppSettings.textScale.collectAsStateWithLifecycle()
+            val highContrast by AppSettings.highContrast.collectAsStateWithLifecycle()
             val customHue by AppSettings.customHue.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
@@ -508,6 +517,8 @@ class MainActivity : AppCompatActivity() {
                 lookCorners = lookCorners,
                 lookLabels = lookLabels,
                 lookTypeScale = lookTypeScale,
+                textScale = textScale,
+                highContrast = highContrast,
             ) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for Bocchi, is a page that
@@ -2691,6 +2702,13 @@ private fun BocchiApp(
     // The player's whole parameter list, kept apart from the sheet that
     // mounts it so the sheet's own setup reads on its own.
     val nowPlaying: @Composable (Song) -> Unit = { song ->
+        // The screen stays on while the player is open, if he asked for it.
+        val keepAwake by AppSettings.keepPlayerAwake.collectAsStateWithLifecycle()
+        val awakeView = LocalView.current
+        DisposableEffect(keepAwake) {
+            awakeView.keepScreenOn = keepAwake
+            onDispose { awakeView.keepScreenOn = false }
+        }
         val effectiveSong = optimisticVersionSong?.takeIf {
             it.videoId == convertedAudioId || it.videoId == convertedVideoId || it.videoId == keepVideoId ||
             it.videoId == YtMusicRepository.cachedAudioVersion(song.videoId)?.videoId ||

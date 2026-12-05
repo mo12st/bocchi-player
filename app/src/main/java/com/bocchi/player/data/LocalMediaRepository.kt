@@ -14,6 +14,7 @@ import android.provider.OpenableColumns
 import com.bocchi.player.data.DebugLog as Log
 import androidx.core.content.ContextCompat
 import com.bocchi.player.data.model.Song
+import com.bocchi.player.data.model.durationMillis
 import com.bocchi.player.data.settings.AppSettings
 import com.bocchi.player.data.metadata.TrackEnrichment
 import com.bocchi.player.download.DownloadStore
@@ -164,7 +165,16 @@ object LocalMediaRepository {
             )
         }
 
-        (filled + extraSongs).distinctBy { it.localUri ?: it.videoId }
+        val all = (filled + extraSongs).distinctBy { it.localUri ?: it.videoId }
+        val minMs = AppSettings.hideShortTracks.value.seconds * 1_000L
+        if (minMs <= 0) {
+            all
+        } else {
+            all.filter { song ->
+                val ms = song.durationMillis()
+                ms <= 0 || ms >= minMs
+            }
+        }
     }
 
     /**
@@ -331,7 +341,18 @@ object LocalMediaRepository {
             }
         }.onFailure { Log.w(TAG, "Failed scanning device local music: ${it.message}") }
 
-        canonicalArtists(extraLocalMusic?.invoke(context, songs) ?: songs)
+        // A clip is not a track: the threshold is his, and a file whose length
+        // the scanner could not read (0) is kept rather than guessed at.
+        val minMs = AppSettings.hideShortTracks.value.seconds * 1_000L
+        val kept = if (minMs > 0) {
+            songs.filter { song ->
+                val ms = song.durationMillis()
+                ms <= 0 || ms >= minMs
+            }
+        } else {
+            songs
+        }
+        canonicalArtists(extraLocalMusic?.invoke(context, kept) ?: kept)
     }
 
     private val AUDIO_PROJECTION = arrayOf(

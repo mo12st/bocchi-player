@@ -481,6 +481,12 @@ adb shell am force-stop $P
 adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_look CLASSIC --es bocchi_corners LARGE --es bocchi_labels NORMAL --es bocchi_heading LARGER || true
 sleep 20
 adb exec-out screencap -p > shots/07_look_classic_custom_en.png
+# Text size and high contrast, both at once, so the shot proves they reach the
+# screen: larger text and the muted greys lifted to full-strength ink.
+adb shell am force-stop $P
+adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_text LARGER --es bocchi_contrast ON || true
+sleep 20
+adb exec-out screencap -p > shots/07_look_classic_large_text_en.png
 adb shell am force-stop $P
 adb shell am start -n $P/com.bocchi.player.MainActivity || true
 sleep 12

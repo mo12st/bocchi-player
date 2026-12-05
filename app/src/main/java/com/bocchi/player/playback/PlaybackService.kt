@@ -4211,7 +4211,9 @@ class PlaybackService : MediaLibraryService() {
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
         .setLoadControl(farBufferingLoadControl())
         .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ ownsSession)
-        .setHandleAudioBecomingNoisy(ownsSession)
+        // Unplugging pauses the session player unless the setting says to keep
+        // playing through the phone's own speaker.
+        .setHandleAudioBecomingNoisy(ownsSession && AppSettings.pauseOnUnplug.value)
         // Keeps the CPU awake while this player is playing. Normal output gets
         // that from Android's audio server, but direct USB and AAudio exclusive
         // feed the DAC from this process, and without it a screen-off phone
@@ -4289,7 +4291,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun setSessionOwner(target: ExoPlayer, owns: Boolean) {
         target.setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ owns)
-        target.setHandleAudioBecomingNoisy(owns)
+        target.setHandleAudioBecomingNoisy(owns && AppSettings.pauseOnUnplug.value)
     }
 
     /**

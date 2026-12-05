@@ -33,6 +33,7 @@ import com.bocchi.player.data.model.SPOTIFY_PENDING_PREFIX
 import com.bocchi.player.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.bocchi.player.data.spotify.SpotifyImporter
 import com.bocchi.player.data.spotify.SpotifyLibrary
+import com.bocchi.player.data.spotify.SpotifyPlaylist
 import com.bocchi.player.data.spotify.SpotifyTrack
 import com.bocchi.player.data.lyrics.EmbeddedLyrics
 import com.bocchi.player.data.lyrics.LyricLine
@@ -125,8 +126,14 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
-/** What the Search tab searches: YouTube Music, or the Local Music folder on this device. */
-enum class SearchSource { YOUTUBE, LIBRARY, ADDONS }
+/**
+ * What the Search tab searches, in the order its segments are drawn.
+ *
+ * One source at a time, each answering the same query: the YouTube Music
+ * catalogue, the device's own files, the Spotify account, or the enabled
+ * addons. Nothing is merged into another source's page.
+ */
+enum class SearchSource { YOUTUBE, DEVICE, SPOTIFY, ADDONS }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -245,8 +252,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val typeaheadResults: StateFlow<List<SearchResult>> = _typeaheadResults.asStateFlow()
 
     /** Where the Search tab looks — see [setSearchSource]. */
-    private val _searchSource = MutableStateFlow(SearchSource.LIBRARY)
+    private val _searchSource = MutableStateFlow(SearchSource.YOUTUBE)
     val searchSource: StateFlow<SearchSource> = _searchSource.asStateFlow()
+
+    /**
+     * The Spotify segment's answer for the submitted query. Null until
+     * something has been asked; an error when there is no Spotify session or
+     * Spotify refused the query.
+     */
+    private val _spotifyHits = MutableStateFlow<UiState<List<SpotifyPlaylist>>?>(null)
+    val spotifyHits: StateFlow<UiState<List<SpotifyPlaylist>>?> = _spotifyHits.asStateFlow()
+    private var spotifySearchJob: Job? = null
 
     /**
      * The Addons source's answer for the submitted query: every enabled addon
@@ -2232,7 +2248,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val sections = runCatching {
             SpotifyLibrary.home(java.util.TimeZone.getDefault().id)
         }.getOrDefault(emptyList())
-        return listOf(base) + sections.map { sec ->
+        // Spotify's own shelves first, the account's playlist grid last. The
+        // grid is the way into a playlist, not a recommendation, and it led
+        // the whole block with its covers until this order was settled.
+        return sections.map { sec ->
             // Spotify's own layout cues: the untitled lead block is the
             // quick-access grid, favourite artists are round, and the recent
             // rotation is a list.
@@ -2244,7 +2263,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 else -> ShelfLayout.CARDS
             }
             HomeShelf(sec.title, sec.items.map(::card), layout = layout)
-        }
+        } + base
     }
 
     /**
@@ -2679,6 +2698,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _results.value = null
             addonSearchJob?.cancel()
             _addonResults.value = null
+            _spotifyHits.value = null
+            spotifySearchJob?.cancel()
             // The list is about to switch from search results to recent
             // searches (or the empty state) — without this it can keep
             // whatever scroll offset the results list was left at, landing
@@ -2702,15 +2723,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun submitSearch() {
         val q = _query.value.trim()
-        if (q.isEmpty() || _searchSource.value == SearchSource.LIBRARY) return
+        if (q.isEmpty()) return
         searchSubmitted = true
         _suggestions.value = emptyList()
         _typeaheadResults.value = emptyList()
-        if (_searchSource.value == SearchSource.ADDONS) {
-            runAddonSearch(q)
-            return
+        when (_searchSource.value) {
+            SearchSource.ADDONS -> runAddonSearch(q)
+            SearchSource.SPOTIFY -> runSpotifySearch(q)
+            // The device's answer follows the query on its own (see
+            // [libraryResults]); submitting re-reads the folder so files added
+            // since the last search are in the next answer.
+            SearchSource.DEVICE -> loadLibrarySongs()
+            SearchSource.YOUTUBE -> runSearch(refresh = true)
         }
-        runSearch(refresh = true)
+    }
+
+    /**
+     * Asks Spotify for the playlists matching [q], for its own segment.
+     *
+     * A page with nothing on it has to say why, so signed out and refused are
+     * errors with their own words rather than an empty list.
+     */
+    private fun runSpotifySearch(q: String) {
+        spotifySearchJob?.cancel()
+        spotifySearchJob = viewModelScope.launch {
+            _spotifyHits.value = UiState.Loading
+            val tokens = runCatching { SpotifyLibrary.auth?.tokens() }.getOrNull()
+            if (tokens == null) {
+                _spotifyHits.value = UiState.Error(text(R.string.search_spotify_signed_out))
+                return@launch
+            }
+            _spotifyHits.value = runCatching { SpotifyLibrary.search(q) }.fold(
+                onSuccess = { UiState.Success(it) },
+                onFailure = { UiState.Error(text(R.string.search_spotify_unreachable)) },
+            )
+        }
     }
 
     /**
@@ -2773,7 +2820,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _typeaheadResults.value = emptyList()
         _searchScrollReset.value += 1
         when (source) {
-            SearchSource.LIBRARY -> loadLibrarySongs()
+            SearchSource.DEVICE -> loadLibrarySongs()
+            SearchSource.SPOTIFY -> if (_query.value.isNotBlank()) runSpotifySearch(_query.value.trim())
             SearchSource.YOUTUBE -> submitSearch()
             SearchSource.ADDONS -> if (_query.value.isNotBlank()) submitSearch()
         }

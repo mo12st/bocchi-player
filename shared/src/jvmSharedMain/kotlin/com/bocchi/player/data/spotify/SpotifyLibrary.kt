@@ -268,6 +268,35 @@ object SpotifyLibrary {
         }.getOrDefault(emptyList())
     }
 
+    /**
+     * Playlists matching [term] in Spotify's catalogue.
+     *
+     * The same web-player query the site itself runs, so the results are the
+     * ones the account would see there. Empty when Spotify refuses the query —
+     * a search that cannot answer is an absent group, not an error over the
+     * page.
+     */
+    suspend fun search(term: String): List<SpotifyPlaylist> = withContext(Dispatchers.IO) {
+        runCatching {
+            val variables = buildJsonObject {
+                put("searchTerm", term)
+                put("offset", 0)
+                put("limit", 12)
+                put("numberOfTopResults", 5)
+                put("includeAudiobooks", false)
+                put("includeArtistHasConcertsField", false)
+                put("includePreReleases", false)
+                put("includeLocalConcertsField", false)
+                put("includeAuthors", false)
+            }
+            // No hash is pinned for this one: it is read from the web player's
+            // own bundle, which is the only place that knows the current one.
+            if (liveHashes[SEARCH_OPERATION] == null) refreshHashes()
+            val hash = liveHashes[SEARCH_OPERATION] ?: return@runCatching emptyList()
+            parseSearchPlaylists(gql(SEARCH_OPERATION, hash, variables, authHeaders()))
+        }.getOrDefault(emptyList())
+    }
+
     private suspend fun apiGet(path: String): JsonObject {
         val request = Request.Builder()
             .url("https://api.spotify.com/v1/$path")
@@ -337,6 +366,33 @@ object SpotifyLibrary {
         val error = root.arr("errors")?.firstOrNull()?.jsonObject?.str("message")
         if (!error.isNullOrBlank()) throw IllegalStateException(error)
         return root
+    }
+}
+
+/** The search query's operation name in the web player's bundle. */
+private const val SEARCH_OPERATION = "searchDesktop"
+
+/**
+ * The playlist half of Spotify's search answer:
+ * `data.searchV2.playlistsV2.items`, each entry wrapping a playlist under
+ * `data` (the shape the site's own cards use). Entries of another type are
+ * dropped rather than guessed at.
+ */
+internal fun parseSearchPlaylists(root: JsonObject): List<SpotifyPlaylist> {
+    val items = root.obj("data")?.obj("searchV2")?.obj("playlistsV2")?.arr("items")
+        ?: return emptyList()
+    return items.mapNotNull { element ->
+        val wrapper = element.jsonObject
+        val data = wrapper.obj("data") ?: wrapper.obj("item")?.obj("data") ?: return@mapNotNull null
+        val name = data.str("name").orEmpty()
+        if (name.isBlank()) return@mapNotNull null
+        val uri = data.str("uri") ?: wrapper.str("_uri") ?: return@mapNotNull null
+        SpotifyPlaylist(
+            id = uri.substringAfterLast(":"),
+            name = name,
+            owner = data.obj("ownerV2")?.obj("data")?.str("name"),
+            imageUrl = coverUrl(data.obj("images")),
+        )
     }
 }
 

@@ -955,6 +955,19 @@ private fun SelectionAction(icon: ImageVector, label: String, color: Color, enab
 
 private val DESTRUCTIVE = Color(0xFFFF453A)
 
+/**
+ * The same order, in as few characters as it takes: the header row has one
+ * line for the control and the count beside it, and "Alphabetical (A to Z)"
+ * wrapped itself letter by letter down the right edge in Arabic.
+ */
+@Composable
+internal fun LocalMusicSort.compactLabel(): String = when (this) {
+    LocalMusicSort.TITLE_ASC -> stringResource(R.string.sort_compact_title_asc)
+    LocalMusicSort.TITLE_DESC -> stringResource(R.string.sort_compact_title_desc)
+    LocalMusicSort.DATE_ADDED -> stringResource(R.string.sort_compact_date_added)
+    LocalMusicSort.DATE_MODIFIED -> stringResource(R.string.sort_compact_date_modified)
+}
+
 @Composable
 internal fun LocalMusicSort.localizedLabel(): String = when (this) {
     LocalMusicSort.TITLE_ASC -> stringResource(R.string.sort_title_ascending)

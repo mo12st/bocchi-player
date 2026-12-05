@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -93,17 +94,10 @@ fun LocalLibraryScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.weight(1f))
-            if (onOpenFolders != null) {
-                TextButton(onClick = onOpenFolders) {
-                    Icon(
-                        Icons.Rounded.Folder,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(stringResource(R.string.local_music), style = MaterialTheme.typography.labelLarge)
-                }
-            }
+            // The count and the order, nothing else: the "Local Music" label
+            // that used to sit here took the width the sort control needed, and
+            // in Arabic the full order name wrapped letter by letter over four
+            // lines and ran into the header above it.
             var pickSort by remember { mutableStateOf(false) }
             Box {
                 TextButton(onClick = { pickSort = true }) {
@@ -113,7 +107,17 @@ fun LocalLibraryScreen(
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text(sort.localizedLabel(), style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        text = sort.compactLabel(),
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(
+                        Icons.Rounded.ExpandMore,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
                 }
                 DropdownMenu(expanded = pickSort, onDismissRequest = { pickSort = false }) {
                     LocalMusicSort.entries.forEach { option ->

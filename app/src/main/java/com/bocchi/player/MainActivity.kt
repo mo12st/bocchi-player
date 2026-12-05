@@ -942,6 +942,7 @@ private fun BocchiApp(
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val searchSource by viewModel.searchSource.collectAsStateWithLifecycle()
     val libraryResults by viewModel.libraryResults.collectAsStateWithLifecycle()
+    val spotifySearchHits by viewModel.spotifyHits.collectAsStateWithLifecycle()
     val addonResults by viewModel.addonResults.collectAsStateWithLifecycle()
     // Collected rather than read once, so addon rows in search re-dim the
     // moment the quality setting, the connection or the watch's cap moves.
@@ -2311,7 +2312,7 @@ private fun BocchiApp(
     // The Search tab's Library source reads the Local Music folder, so it asks
     // for the same permission opening that folder does.
     val onSearchSourceChange: (SearchSource) -> Unit = { source ->
-        if (source == SearchSource.LIBRARY && !LocalMediaRepository.hasStoragePermission(context)) {
+        if (source == SearchSource.DEVICE && !LocalMediaRepository.hasStoragePermission(context)) {
             mediaPermissionLauncher.launch(mediaPermission)
         }
         viewModel.setSearchSource(source)
@@ -3900,15 +3901,26 @@ private fun BocchiApp(
                                     SegmentedControl(
                                         options = listOf(
                                             stringResource(R.string.search_source_youtube),
-                                            stringResource(R.string.library),
+                                            stringResource(R.string.search_source_device),
+                                            stringResource(R.string.search_source_spotify),
                                             stringResource(R.string.search_source_addons),
                                         ),
                                         selectedIndex = searchSource.ordinal,
                                         onSelect = { index -> onSearchSourceChange(SearchSource.entries[index]) },
                                     )
                                 },
-                                searchingLibrary = searchSource == SearchSource.LIBRARY,
+                                searchingLibrary = searchSource == SearchSource.DEVICE,
                                 libraryResults = libraryResults,
+                                searchingSpotify = searchSource == SearchSource.SPOTIFY,
+                                spotifyResults = spotifySearchHits,
+                                onSpotifyPlaylistClick = { playlist ->
+                                    viewModel.openDetail(
+                                        browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+                                        title = playlist.name,
+                                        subtitle = playlist.owner.orEmpty(),
+                                        thumbnailUrl = playlist.imageUrl,
+                                    )
+                                },
                                 searchingAddons = searchSource == SearchSource.ADDONS,
                                 addonResults = addonResults,
                                 isBlocked = { song ->

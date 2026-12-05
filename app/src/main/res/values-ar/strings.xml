@@ -370,8 +370,6 @@
     <string name="show_nerd_stats_subtitle">الكوديك والبت ريت ومعدل العينات في المشغّل</string>
     <string name="show_listen_together_button">اعرض زرار السمع مع بعض</string>
     <string name="show_listen_together_button_subtitle">لو مقفول، المشغّل بيعرض زرار خرج الصوت بس بين الكلمات والقائمة</string>
-    <string name="app_icon">أيقونة التطبيق</string>
-    <string name="app_icon_default">الافتراضي</string>
     <string name="theme">الثيم</string>
     <string name="font">الخط</string>
     <string name="font_default">الافتراضي</string>
@@ -934,6 +932,10 @@
     <string name="local_music_folder">فولدر الموسيقى المحلي</string>
     <string name="sort_music">رتّب الموسيقى</string>
     <string name="sort_title_ascending">أبجدي (أ إلى ي)</string>
+    <string name="sort_compact_title_asc">أ - ي</string>
+    <string name="sort_compact_title_desc">ي - أ</string>
+    <string name="sort_compact_date_added">الأحدث</string>
+    <string name="sort_compact_date_modified">آخر تعديل</string>
     <string name="sort_title_descending">أبجدي (ي إلى أ)</string>
     <string name="sort_date_added">تاريخ الإضافة (الأحدث الأول)</string>
     <string name="sort_date_added_oldest">تاريخ الإضافة (الأقدم الأول)</string>

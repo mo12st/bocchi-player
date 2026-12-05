@@ -83,6 +83,8 @@ import com.bocchi.player.ui.components.PAGE_GUTTER
 import com.bocchi.player.ui.components.RowMoreButton
 import com.bocchi.player.ui.components.ROW_DIVIDER_INSET
 import com.bocchi.player.ui.components.SearchField
+import com.bocchi.player.data.spotify.SPOTIFY_PAGE_PREFIX
+import com.bocchi.player.data.spotify.SpotifyPlaylist
 import com.bocchi.player.ui.components.SongRow
 import com.bocchi.player.ui.components.SearchPlayingBars
 import com.bocchi.player.ui.components.thumbnailBorder
@@ -161,6 +163,12 @@ fun SearchScreen(
     onAddonHistoryClear: () -> Unit = {},
     /** The Library source's tracks for [query]; null while nothing is typed. */
     libraryResults: UiState<List<Song>>? = null,
+    /** Whether the page is searching the Spotify account instead of YouTube. */
+    searchingSpotify: Boolean = false,
+    /** The Spotify segment's playlists for the submitted query; null until one is submitted. */
+    spotifyResults: UiState<List<SpotifyPlaylist>>? = null,
+    /** A Spotify row opens its playlist page; Spotify is browse-only in this app. */
+    onSpotifyPlaylistClick: (SpotifyPlaylist) -> Unit = {},
     /** Files on the device are a running order to play through, not a station seed. */
     onLibrarySongClick: (List<Song>, Int) -> Unit = onSongClick,
     /**
@@ -192,7 +200,7 @@ fun SearchScreen(
     // MainViewModel.suggestions. Nothing below it is worth showing while it is
     // up: the results are for whatever was searched before this edit began,
     // and so are the filter tabs above them.
-    val suggesting = suggestions.isNotEmpty() && !searchingLibrary && !searchingAddons
+    val suggesting = suggestions.isNotEmpty() && !searchingLibrary && !searchingAddons && !searchingSpotify
     // Live media results arrive from the parallel typeahead pipeline; show
     // them only while the user is still typing (suggestions visible), so they
     // appear as a dropdown beneath the text completions rather than floating
@@ -221,7 +229,9 @@ fun SearchScreen(
                     onQueryChange = onQueryChange,
                     onSubmit = onSubmit,
                     focusRequester = focusRequester,
-                    placeholder = if (searchingLibrary) {
+                    placeholder = if (searchingSpotify) {
+                        stringResource(Res.string.search_spotify_hint)
+                    } else if (searchingLibrary) {
                         stringResource(Res.string.search_library_hint)
                     } else if (searchingAddons) {
                         stringResource(Res.string.search_addons_hint)
@@ -233,7 +243,10 @@ fun SearchScreen(
             }
             if (sourceSwitcher != null) {
                 AnimatedVisibility(
-                    visible = query.isEmpty(),
+                    // Up whenever the page is about results, not just while the
+                    // field is empty: hidden behind a typed query, the other
+                    // sources looked like they did not exist.
+                    visible = !suggesting,
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
@@ -248,7 +261,7 @@ fun SearchScreen(
             // They are YouTube's categories, so the Library source has none.
             // The same selector as the sources above it and a folder's tabs, so
             // the app has one look for "pick one of these".
-            if (results != null && !suggesting && !searchingLibrary && !searchingAddons) {
+            if (results != null && !suggesting && !searchingLibrary && !searchingAddons && !searchingSpotify) {
                 PillSegmentedControl(
                     options = SearchFilter.entries.map { it.label },
                     selectedIndex = filter.ordinal,
@@ -264,6 +277,11 @@ fun SearchScreen(
             contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
         ) {
             when {
+                searchingSpotify -> spotifySearchResults(
+                    query = query.trim(),
+                    results = spotifyResults,
+                    onPlaylistClick = onSpotifyPlaylistClick,
+                )
                 searchingLibrary || searchingAddons -> librarySearchResults(
                     query = query.trim(),
                     results = if (searchingAddons) addonResults else libraryResults,
@@ -415,16 +433,54 @@ fun SearchScreen(
 
 private data class SearchSection(val title: String?, val rows: List<SearchResult>)
 
-/** The unfiltered page is useful only when its mixed result types are readable at a glance. */
-private fun searchSections(rows: List<SearchResult>, filter: SearchFilter): List<SearchSection> {
-    if (filter != SearchFilter.ALL) return listOf(SearchSection(null, rows))
-    return listOf(
-        SearchSection("Songs", rows.filterIsInstance<SearchResult.Track>()),
-        SearchSection("Artists", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ARTIST }),
-        SearchSection("Albums", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ALBUM }),
-        SearchSection("Playlists", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.PLAYLIST }),
-        SearchSection("More", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.OTHER }),
-    ).filter { it.rows.isNotEmpty() }
+/**
+ * The Spotify segment's page: the playlists matching the query, as plain rows.
+ *
+ * A row opens that playlist's page, which is where its tracks are read and
+ * where a track is matched to something playable. Spotify itself is
+ * browse-only in this app, so nothing here plays directly.
+ */
+private fun LazyListScope.spotifySearchResults(
+    query: String,
+    results: UiState<List<SpotifyPlaylist>>?,
+    onPlaylistClick: (SpotifyPlaylist) -> Unit,
+) {
+    when (results) {
+        null -> item(key = "spotify:empty") {
+            MessageState(stringResource(Res.string.search_spotify_empty))
+        }
+        UiState.Loading -> songListSkeleton(keyPrefix = "skeleton:search:spotify")
+        is UiState.Error -> item(key = "spotify:error") { MessageState(results.message) }
+        is UiState.Success -> if (results.data.isEmpty()) {
+            item(key = "spotify:no-match") {
+                MessageState(stringResource(Res.string.search_spotify_no_results, query))
+            }
+        } else {
+            val playlists = results.data
+            itemsIndexed(
+                items = playlists,
+                key = { index, playlist -> "spotify_" + playlist.id + "_" + index },
+            ) { index, playlist ->
+                BrowseRow(
+                    item = BrowseItem(
+                        browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+                        title = playlist.name,
+                        subtitle = playlist.owner.orEmpty(),
+                        thumbnailUrl = playlist.imageUrl,
+                        type = BrowseType.PLAYLIST,
+                    ),
+                    onClick = { onPlaylistClick(playlist) },
+                )
+                if (index < playlists.lastIndex) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outline,
+                    )
+                }
+            }
+        }
+    }
 }
 
 /**

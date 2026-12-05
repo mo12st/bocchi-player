@@ -80,6 +80,20 @@ tap_text() {  # $1 = text, optional $2 = min y percentage
 # The mini player sits over the bottom of the page, above the tab bar.
 tap_mini_player() { tap_text "$1" 70; }
 
+# Back to the tab bar before a step that starts from it. The page above this can
+# be the lyrics screen, where no tab text exists at all: a plain tap on "Home"
+# there hits nothing and the shot afterwards is a picture of the player. Back
+# out until the tabs are really on screen.
+back_to_tabs() {
+  local attempt
+  for attempt in 1 2 3 4; do
+    tap_node "Home" >/dev/null 2>&1 && return 0
+    adb shell input keyevent 4
+    sleep 2
+  done
+  return 0
+}
+
 # Waits for the media session to report PLAYING, then says so. A tap that lands
 # and a tap that misses look identical in a screenshot, so the session state is
 # the test, not the picture.
@@ -384,6 +398,7 @@ cat shots/airplane_playback.txt >> shots/airplane_summary.txt
 # Last, because it changes the stored source: the source menu, then what the
 # other sources show with no account. Nothing after this needs Local.
 # ---------------------------------------------------------------------------
+back_to_tabs
 tap_text "Home" || true
 sleep 3
 tap_text "Local" || true
@@ -397,6 +412,13 @@ adb exec-out screencap -p > shots/02e_source_youtube.png
 tap_text "Library" || true
 sleep 5
 adb exec-out screencap -p > shots/02e2_library_youtube.png
+# A tap that missed leaves the previous page on screen, and the two files come
+# out identical. Say so in the artifact instead of shipping a wrong picture.
+if cmp -s shots/02e_source_youtube.png shots/02e2_library_youtube.png; then
+  echo "library_youtube_matches_source=1" >> shots/shots_check.txt
+else
+  echo "library_youtube_matches_source=0" >> shots/shots_check.txt
+fi
 tap_text "Home" || true
 sleep 2
 adb shell input keyevent 4
@@ -410,6 +432,11 @@ adb exec-out screencap -p > shots/02f_source_spotify.png
 tap_text "Library" || true
 sleep 5
 adb exec-out screencap -p > shots/02f2_library_spotify.png
+if cmp -s shots/02f_source_spotify.png shots/02f2_library_spotify.png; then
+  echo "library_spotify_matches_source=1" >> shots/shots_check.txt
+else
+  echo "library_spotify_matches_source=0" >> shots/shots_check.txt
+fi
 tap_text "Home" || true
 sleep 2
 

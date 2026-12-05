@@ -23,6 +23,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +45,9 @@ import com.bocchi.player.data.model.ShelfItem
 import com.bocchi.player.data.model.Song
 import com.bocchi.player.data.settings.LocalMusicSort
 import com.bocchi.player.data.sortedForLibrary
+import com.bocchi.player.ui.components.AlphabetIndex
 import com.bocchi.player.ui.components.MessageState
+import com.bocchi.player.ui.components.alphabetIndex
 import com.bocchi.player.ui.components.PAGE_GUTTER
 import com.bocchi.player.ui.components.SongRow
 
@@ -133,6 +140,18 @@ fun LocalLibraryScreen(
                 }
             }
         }
+        // The letters down the edge only make sense while the list runs A to Z,
+        // so the strip is built from the same sorted list the rows come from and
+        // slides away when the order is a date.
+        val (indexLetters, indexStarts) = remember(sorted) { sorted.alphabetIndex() }
+        val alphabetical = sort == LocalMusicSort.TITLE_ASC || sort == LocalMusicSort.TITLE_DESC
+        // The shelves above the songs are one row each, so the songs start after them.
+        val songOffset = extraShelves.size + if (sorted.isEmpty()) 1 else 0
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
         // The top padding already sits above the header; the list keeps only the
         // bottom clearance for the mini player and tab bar, so no gap is doubled.
         LazyColumn(
@@ -169,6 +188,25 @@ fun LocalLibraryScreen(
                     )
                 }
             }
+        }
+        AnimatedVisibility(
+            visible = alphabetical && indexLetters.size > 1,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(
+                    end = 2.dp,
+                    bottom = contentPadding.calculateBottomPadding() + 16.dp,
+                ),
+            enter = fadeIn() + slideInHorizontally { it / 2 },
+            exit = fadeOut() + slideOutHorizontally { it / 2 },
+        ) {
+            AlphabetIndex(
+                letters = indexLetters,
+                songStarts = indexStarts,
+                songOffset = songOffset,
+                listState = listState,
+            )
+        }
         }
     }
 }

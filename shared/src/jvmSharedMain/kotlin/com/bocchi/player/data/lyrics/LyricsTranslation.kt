@@ -30,6 +30,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
@@ -169,6 +170,7 @@ object LyricsTranslation {
 
         val slots = flatten(lines)
         if (slots.isEmpty()) return Result.Unavailable
+        if (target.equals(MASRI_CODE, ignoreCase = true)) return translateMasri(trackId, lines, slots)
         val cacheKey = cacheKey(trackId, target, slots)
         val cached = memory.get(cacheKey) ?: readCache(cacheKey)?.also {
             memory.put(cacheKey, it)
@@ -243,6 +245,194 @@ object LyricsTranslation {
                 sourceLanguage = source,
                 fromCache = false,
             )
+        }
+    }
+
+    // ---- Egyptian Arabic, by a language model ---------------------------------
+    //
+    // Google's endpoint cannot map an idiom to an idiom, so this one asks a
+    // hosted model (Pollinations' anonymous text API: no key, no cost). It is an
+    // approximation and is labelled as one. Limits that shape the code: one
+    // reply per 45 s per IP, so requests queue behind [masriGate]; and the
+    // service sometimes answers a content-filter refusal, so a refusal gets one
+    // retry. A failure is reported as Unavailable/Network, never as a literal
+    // Google translation.
+    const val MASRI_CODE = "ar-EG"
+    private const val MASRI_ENDPOINT = "https://text.pollinations.ai/openai"
+    private const val MASRI_MODEL = "openai-fast"
+    private const val MASRI_CACHE_DIRECTORY = "lyrics_masri_v1"
+    private const val MASRI_MAX_CHARS = 6_000
+    private const val MASRI_MAX_FILES = 400
+    private const val MASRI_SPACING_MS = 46_000L
+    private val masriGate = Mutex()
+    private var masriLastRequestAt = 0L
+    private val masriClient by lazy {
+        Http.client.newBuilder()
+            .callTimeout(75, TimeUnit.SECONDS)
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(70, TimeUnit.SECONDS)
+            .build()
+    }
+
+    /** Where the Egyptian translations live: app storage, not the cache Android may empty. */
+    @Volatile
+    var persistentDir: File? = null
+
+    private fun mostlyArabic(slots: List<TextSlot>): Boolean {
+        var arabic = 0
+        var letters = 0
+        slots.forEach { slot ->
+            slot.text.forEach { c ->
+                if (c.isLetter()) {
+                    letters++
+                    if (c in '\u0600'..'\u06FF') arabic++
+                }
+            }
+        }
+        return letters > 0 && arabic * 2 >= letters
+    }
+
+    private suspend fun translateMasri(
+        trackId: String,
+        lines: List<LyricLine>,
+        slots: List<TextSlot>,
+    ): Result {
+        if (mostlyArabic(slots)) return Result.SameLanguage("ar")
+        val key = cacheKey(trackId, "masri-llm-v1", slots)
+        readMasri(key)?.takeIf { it.size == slots.size }?.let { texts ->
+            return Result.Translated(rebuild(lines, slots, texts), "und", fromCache = true)
+        }
+        networkFailure = false
+        val chunks = ArrayList<List<TextSlot>>()
+        var current = ArrayList<TextSlot>()
+        var chars = 0
+        slots.forEach { slot ->
+            if (current.isNotEmpty() && chars + slot.text.length > MASRI_MAX_CHARS) {
+                chunks += current
+                current = ArrayList()
+                chars = 0
+            }
+            current += slot
+            chars += slot.text.length
+        }
+        if (current.isNotEmpty()) chunks += current
+        val out = ArrayList<String>()
+        for (chunk in chunks) {
+            val answer = askMasri(chunk.map { it.text })
+            if (answer == null) return if (networkFailure) Result.Network else Result.Unavailable
+            out += answer
+        }
+        if (out.size != slots.size) return Result.Unavailable
+        writeMasri(key, out)
+        return Result.Translated(rebuild(lines, slots, out), "und", fromCache = false)
+    }
+
+    /** One request for these lines, retried once after a refusal or the rate limit. */
+    private suspend fun askMasri(texts: List<String>): List<String>? {
+        repeat(2) {
+            when (val reply = masriRequest(texts)) {
+                is MasriReply.Lines -> return reply.lines
+                MasriReply.Retry -> Unit
+                MasriReply.Failed -> return null
+            }
+        }
+        return null
+    }
+
+    private sealed interface MasriReply {
+        data class Lines(val lines: List<String>) : MasriReply
+        data object Retry : MasriReply
+        data object Failed : MasriReply
+    }
+
+    private suspend fun masriRequest(texts: List<String>): MasriReply = masriGate.withLock {
+        // The queue: a second song waits here, rather than erroring, until the
+        // service's 45 s window has passed since the last request.
+        val wait = masriLastRequestAt + MASRI_SPACING_MS - System.currentTimeMillis()
+        if (wait > 0) kotlinx.coroutines.delay(wait)
+        masriLastRequestAt = System.currentTimeMillis()
+        val prompt = buildString {
+            append("Translate these ").append(texts.size).append(" numbered lines of text into Egyptian Arabic dialect (Masri, Arabic script). ")
+            append("Reply with ONLY a JSON array of exactly ").append(texts.size).append(" strings, in order, no other text. ")
+            append("Each string is a faithful natural Egyptian rendering of its line. ")
+            append("If, and only if, the line is a metaphor or idiom, append a space and then in square brackets the closest Egyptian idiom or proverb, or a short Egyptian meaning of it. ")
+            append("Literal lines get no brackets.\n\n")
+            texts.forEachIndexed { i, t -> append(i + 1).append(". ").append(t).append('\n') }
+        }
+        val body = kotlinx.serialization.json.buildJsonObject {
+            put("model", kotlinx.serialization.json.JsonPrimitive(MASRI_MODEL))
+            put(
+                "messages",
+                kotlinx.serialization.json.buildJsonArray {
+                    add(
+                        kotlinx.serialization.json.buildJsonObject {
+                            put("role", kotlinx.serialization.json.JsonPrimitive("user"))
+                            put("content", kotlinx.serialization.json.JsonPrimitive(prompt))
+                        },
+                    )
+                },
+            )
+        }.toString()
+        val request = Request.Builder()
+            .url(MASRI_ENDPOINT)
+            .post(okhttp3.RequestBody.create("application/json".toMediaTypeOrNull(), body))
+            .build()
+        withContext(Dispatchers.IO) {
+            try {
+                masriClient.newCall(request).execute().use { response ->
+                    val text = response.body?.string().orEmpty()
+                    if (response.code == 402 || response.code == 429) return@use MasriReply.Retry
+                    if (!response.isSuccessful) return@use MasriReply.Failed
+                    val choice = json.parseToJsonElement(text)
+                        .let { it as? kotlinx.serialization.json.JsonObject }
+                        ?.get("choices")?.jsonArray?.firstOrNull()
+                        ?.let { it as? kotlinx.serialization.json.JsonObject }
+                        ?: return@use MasriReply.Failed
+                    if (choice["finish_reason"]?.jsonPrimitive?.contentOrNull == "content_filter") {
+                        return@use MasriReply.Retry
+                    }
+                    val content = (choice["message"] as? kotlinx.serialization.json.JsonObject)
+                        ?.get("content")?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val start = content.indexOf('[')
+                    val end = content.lastIndexOf(']')
+                    if (start < 0 || end <= start) return@use MasriReply.Retry
+                    val parsed = runCatching {
+                        json.parseToJsonElement(content.substring(start, end + 1)).jsonArray
+                            .map { it.jsonPrimitive.content.trim() }
+                    }.getOrNull() ?: return@use MasriReply.Retry
+                    if (parsed.size != texts.size || parsed.any { it.isBlank() }) return@use MasriReply.Retry
+                    MasriReply.Lines(parsed)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                networkFailure = true
+                MasriReply.Failed
+            } catch (e: Exception) {
+                MasriReply.Failed
+            }
+        }
+    }
+
+    private suspend fun readMasri(key: String): List<String>? = withContext(Dispatchers.IO) {
+        diskMutex.withLock {
+            val root = persistentDir ?: return@withLock null
+            val file = File(File(root, MASRI_CACHE_DIRECTORY), "$key.json")
+            if (!file.isFile) return@withLock null
+            runCatching { json.decodeFromString<List<String>>(file.readText()) }.getOrNull()
+        }
+    }
+
+    private suspend fun writeMasri(key: String, texts: List<String>) = withContext(Dispatchers.IO) {
+        diskMutex.withLock {
+            val root = persistentDir ?: return@withLock
+            val directory = File(root, MASRI_CACHE_DIRECTORY)
+            if (!directory.exists() && !directory.mkdirs()) return@withLock
+            runCatching {
+                File(directory, "$key.json").writeText(json.encodeToString(texts))
+                directory.listFiles()?.sortedByDescending(File::lastModified)
+                    ?.drop(MASRI_MAX_FILES)?.forEach(File::delete)
+            }
         }
     }
 

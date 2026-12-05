@@ -29,6 +29,9 @@ val TRANSLATION_LANGUAGES = listOf(
     TranslationLanguage("sq", "Albanian"),
     TranslationLanguage("am", "Amharic"),
     TranslationLanguage("ar", "Arabic"),
+    // Not a Google code: [LyricsTranslation.MASRI_CODE] is routed to a language
+    // model instead, and the label says it is approximate because it is.
+    TranslationLanguage(LyricsTranslation.MASRI_CODE, "مصري (تقريبي)"),
     TranslationLanguage("hy", "Armenian"),
     TranslationLanguage("as", "Assamese"),
     TranslationLanguage("ay", "Aymara"),

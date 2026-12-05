@@ -171,6 +171,7 @@ import com.bocchi.player.data.settings.AppTheme
 import com.bocchi.player.data.settings.LookCorners
 import com.bocchi.player.data.settings.LookLabels
 import com.bocchi.player.data.settings.LookTypeScale
+import com.bocchi.player.data.settings.MiniPlayerTap
 import com.bocchi.player.data.settings.BitPerfectMode
 import com.bocchi.player.ui.AddonBlockedAlert
 import com.bocchi.player.data.settings.LibrarySort
@@ -650,7 +651,13 @@ private fun BocchiApp(
     // rather than inside the bar because the page's scroll is what drives it,
     // and the page is a sibling of the bar rather than a child.
     val navBarScroll = rememberFloatingTabBarScrollConnection()
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    // What a tap on the mini player does, read live so a change lands on the
+    // next tap rather than on the next launch.
+    val miniPlayerTap by AppSettings.miniPlayerTap.collectAsStateWithLifecycle()
+    // Where a cold open lands. A start screen is a stored preference read once
+    // here rather than observed: the tab he is on afterwards is his, and a
+    // setting change must not yank him off it.
+    var selectedTab by rememberSaveable { mutableIntStateOf(AppSettings.startScreen.value.tabIndex) }
     // Explore loads the first time it's shown, not at launch beside Home.
     LaunchedEffect(selectedTab) {
         if (selectedTab == TAB_EXPLORE) viewModel.onExploreShown()
@@ -4805,10 +4812,12 @@ private fun BocchiApp(
                             },
                             onNext = { controller?.seekToNextMediaItem() },
                             onPrevious = { controller?.seekToPrevious() },
-                            onExpand = if (reducePlayerMotion) {
-                                { showNowPlaying = true }
-                            } else {
-                                playerSheetMotion::open
+                            // A tap on the bar either opens the player or, if he
+                            // asked for it, plays and pauses from where it sits.
+                            onExpand = when {
+                                miniPlayerTap == MiniPlayerTap.PLAY_PAUSE -> ({ togglePlayPause() })
+                                reducePlayerMotion -> ({ showNowPlaying = true })
+                                else -> playerSheetMotion::open
                             },
                             controlsLocked = controlsLocked,
                             onBlockedControl = showHostOnlyNotice,

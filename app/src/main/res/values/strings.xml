@@ -1654,6 +1654,17 @@
     <string name="update_ready_hint">Downloaded and verified. Android will ask you to confirm the install.</string>
     <string name="update_no_apk">This release has no APK for your device. Tap to open the release page.</string>
     <string name="spotify_no_match">Could not find that on YouTube Music.</string>
+    <string name="notification_buttons">Notification buttons</string>
+    <string name="notification_buttons_both">Favourite + shuffle</string>
+    <string name="notification_buttons_favorite">Favourite only</string>
+    <string name="notification_buttons_none">None</string>
+    <string name="start_screen">Start screen</string>
+    <string name="start_screen_home">Home</string>
+    <string name="start_screen_library">Library</string>
+    <string name="mini_player_tap">Mini player tap</string>
+    <string name="mini_player_tap_player">Open player</string>
+    <string name="mini_player_tap_play">Play / pause</string>
+    <string name="image_cache_size">%1$d MB in use</string>
     <string name="hide_short_tracks">Hide short tracks</string>
     <string name="hide_short_tracks_30">Under 30s</string>
     <string name="hide_short_tracks_60">Under 60s</string>

@@ -166,6 +166,15 @@ enum class ShortTrackFilter(val seconds: Int) { OFF(0), UNDER_30(30), UNDER_60(6
 /** One scale over every text size in the app, on top of the phone's own font size. */
 enum class AppTextScale(val scale: Float) { SMALL(0.9f), DEFAULT(1f), LARGE(1.12f), LARGER(1.24f) }
 
+/** Which actions the phone notification carries beside the transport. */
+enum class NotificationButtons { BOTH, FAVORITE, NONE }
+
+/** Where a cold open lands. A player with no track yet is not one of the choices. */
+enum class StartScreen(val tabIndex: Int) { HOME(0), LIBRARY(3) }
+
+/** What tapping the mini player does. */
+enum class MiniPlayerTap { PLAYER, PLAY_PAUSE }
+
 /**
  * How the app's SF Pro Display is set. [DEFAULT] draws each weight one cut
  * lighter and spaces it to Apple Music's own screens; [LEGACY] is the cut the
@@ -518,6 +527,12 @@ object AppSettings {
     val textScale = MutableStateFlow(AppTextScale.DEFAULT)
     /** Stronger text and outlines, for sunlight and for anyone who needs it. */
     val highContrast = MutableStateFlow(false)
+    /** Favourite and shuffle on the notification, favourite only, or neither. */
+    val notificationButtons = MutableStateFlow(NotificationButtons.BOTH)
+    /** Where a cold open lands. */
+    val startScreen = MutableStateFlow(StartScreen.HOME)
+    /** What a tap on the mini player does. */
+    val miniPlayerTap = MutableStateFlow(MiniPlayerTap.PLAYER)
     /**
      * Which home-screen icon the user picked. A mirror of the enabled
      * launcher alias — see [AppIcon] — kept here so the settings row can
@@ -1243,6 +1258,15 @@ object AppSettings {
             AppTextScale.valueOf(prefs.getString(KEY_TEXT_SCALE, null) ?: AppTextScale.DEFAULT.name)
         }.getOrDefault(AppTextScale.DEFAULT)
         highContrast.value = prefs.getBoolean(KEY_HIGH_CONTRAST, false)
+        notificationButtons.value = runCatching {
+            NotificationButtons.valueOf(prefs.getString(KEY_NOTIFICATION_BUTTONS, null) ?: NotificationButtons.BOTH.name)
+        }.getOrDefault(NotificationButtons.BOTH)
+        startScreen.value = runCatching {
+            StartScreen.valueOf(prefs.getString(KEY_START_SCREEN, null) ?: StartScreen.HOME.name)
+        }.getOrDefault(StartScreen.HOME)
+        miniPlayerTap.value = runCatching {
+            MiniPlayerTap.valueOf(prefs.getString(KEY_MINI_PLAYER_TAP, null) ?: MiniPlayerTap.PLAYER.name)
+        }.getOrDefault(MiniPlayerTap.PLAYER)
         customHue.value = prefs.getFloat(KEY_CUSTOM_HUE, 265f).coerceIn(0f, 360f)
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
@@ -1765,6 +1789,21 @@ object AppSettings {
     fun setHighContrast(value: Boolean) {
         highContrast.value = value
         prefs.edit().putBoolean(KEY_HIGH_CONTRAST, value).apply()
+    }
+
+    fun setNotificationButtons(value: NotificationButtons) {
+        notificationButtons.value = value
+        prefs.edit().putString(KEY_NOTIFICATION_BUTTONS, value.name).apply()
+    }
+
+    fun setStartScreen(value: StartScreen) {
+        startScreen.value = value
+        prefs.edit().putString(KEY_START_SCREEN, value.name).apply()
+    }
+
+    fun setMiniPlayerTap(value: MiniPlayerTap) {
+        miniPlayerTap.value = value
+        prefs.edit().putString(KEY_MINI_PLAYER_TAP, value.name).apply()
     }
 
     fun setColorTheme(value: ColorTheme) {
@@ -2753,6 +2792,9 @@ object AppSettings {
     private const val KEY_HIDE_SHORT_TRACKS = "hide_short_tracks"
     private const val KEY_TEXT_SCALE = "text_scale"
     private const val KEY_HIGH_CONTRAST = "high_contrast"
+    private const val KEY_NOTIFICATION_BUTTONS = "notification_buttons"
+    private const val KEY_START_SCREEN = "start_screen"
+    private const val KEY_MINI_PLAYER_TAP = "mini_player_tap"
     private const val KEY_CUSTOM_HUE = "custom_hue"
     private const val KEY_APP_FONT = "app_font"
     private const val KEY_AUTOPLAY = "autoplay"

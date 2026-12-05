@@ -145,6 +145,7 @@ import com.bocchi.player.data.scrobbling.ListenBrainzManager
 import com.bocchi.player.data.scrobbling.ScrobbleRetry
 import com.bocchi.player.data.scrobbling.ScrobbleManager
 import com.bocchi.player.data.settings.AppSettings
+import com.bocchi.player.data.settings.NotificationButtons
 import com.bocchi.player.data.settings.AudioQuality
 import com.bocchi.player.data.settings.BitPerfectMode
 import com.bocchi.player.data.settings.permits
@@ -2308,6 +2309,10 @@ class PlaybackService : MediaLibraryService() {
 
     /** Favorite and Shuffle: the only actions shown on the phone notification. */
     private fun notificationButtons(): List<CommandButton> {
+        // What he asked the notification to carry. Nothing here affects the
+        // transport buttons themselves, only the two actions beside them.
+        val mode = AppSettings.notificationButtons.value
+        if (mode == NotificationButtons.NONE) return emptyList()
         val liked = isLiked(player?.currentMediaItem)
         // The icon constant tells controllers like Android Auto what the button
         // means; the custom drawable swaps Material's sharp star for the
@@ -2335,7 +2340,10 @@ class PlaybackService : MediaLibraryService() {
             .setSessionCommand(shuffleCommand)
             .setDisplayName(if (shuffleEnabled) "Shuffle off" else "Shuffle on")
             .build()
-        return listOfNotNull(favorite, shuffle)
+        return when (mode) {
+            NotificationButtons.FAVORITE -> listOfNotNull(favorite)
+            else -> listOfNotNull(favorite, shuffle)
+        }
     }
 
     /** Adds Radio/Revert for controllers with room for them, e.g. Android Auto. */

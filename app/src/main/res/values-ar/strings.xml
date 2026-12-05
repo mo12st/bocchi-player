@@ -1681,6 +1681,17 @@
     <string name="update_ready_hint">اتنزّل واتأكدنا منه. أندرويد هيطلب منك تأكيد التثبيت.</string>
     <string name="update_no_apk">الإصدار ده مفيهوش APK لجهازك. اضغط لفتح صفحة الإصدار.</string>
     <string name="spotify_no_match">معرفتش ألاقي ده على YouTube Music.</string>
+    <string name="notification_buttons">أزرار الإشعار</string>
+    <string name="notification_buttons_both">مفضلة + عشوائي</string>
+    <string name="notification_buttons_favorite">مفضلة بس</string>
+    <string name="notification_buttons_none">بدون</string>
+    <string name="start_screen">شاشة البداية</string>
+    <string name="start_screen_home">الرئيسية</string>
+    <string name="start_screen_library">المكتبة</string>
+    <string name="mini_player_tap">الضغط على المشغل الصغير</string>
+    <string name="mini_player_tap_player">يفتح المشغل</string>
+    <string name="mini_player_tap_play">تشغيل / إيقاف</string>
+    <string name="image_cache_size">%1$d ميجا مستخدمة</string>
     <string name="hide_short_tracks">إخفاء المقاطع القصيرة</string>
     <string name="hide_short_tracks_30">أقل من 30 ثانية</string>
     <string name="hide_short_tracks_60">أقل من 60 ثانية</string>

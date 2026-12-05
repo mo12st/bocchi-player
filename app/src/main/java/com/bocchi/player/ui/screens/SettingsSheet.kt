@@ -167,6 +167,9 @@ import com.bocchi.player.data.settings.LookLabels
 import com.bocchi.player.data.settings.LookTypeScale
 import com.bocchi.player.data.settings.ShortTrackFilter
 import com.bocchi.player.data.settings.AppTextScale
+import com.bocchi.player.data.settings.MiniPlayerTap
+import com.bocchi.player.data.settings.NotificationButtons
+import com.bocchi.player.data.settings.StartScreen
 import com.bocchi.player.data.settings.AppTheme
 import com.bocchi.player.data.settings.OutputPcmMode
 import com.bocchi.player.data.settings.BitPerfectMode
@@ -296,6 +299,9 @@ fun SettingsScreen(
     val pauseOnUnplug by AppSettings.pauseOnUnplug.collectAsStateWithLifecycle()
     val keepPlayerAwake by AppSettings.keepPlayerAwake.collectAsStateWithLifecycle()
     val hideShortTracks by AppSettings.hideShortTracks.collectAsStateWithLifecycle()
+    val notificationButtons by AppSettings.notificationButtons.collectAsStateWithLifecycle()
+    val startScreen by AppSettings.startScreen.collectAsStateWithLifecycle()
+    val miniPlayerTap by AppSettings.miniPlayerTap.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
@@ -1007,6 +1013,36 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setKeepPlayerAwake(!keepPlayerAwake) },
+                )
+            }
+            val miniTapTitle = stringResource(R.string.mini_player_tap)
+            row(miniTapTitle, "mini player", "tap", "bar", "play", "pause") {
+                SettingsRow(icon = SfIcons.PlayCircle, title = miniTapTitle)
+                SegmentedControl(
+                    options = MiniPlayerTap.entries.map { it.localizedLabel() },
+                    selectedIndex = MiniPlayerTap.entries.indexOf(miniPlayerTap),
+                    onSelect = { AppSettings.setMiniPlayerTap(MiniPlayerTap.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val notifTitle = stringResource(R.string.notification_buttons)
+            row(notifTitle, "notification", "buttons", "favourite", "shuffle", "shade") {
+                SettingsRow(icon = SfIcons.SmartButton, title = notifTitle)
+                SegmentedControl(
+                    options = NotificationButtons.entries.map { it.localizedLabel() },
+                    selectedIndex = NotificationButtons.entries.indexOf(notificationButtons),
+                    onSelect = { AppSettings.setNotificationButtons(NotificationButtons.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val startTitle = stringResource(R.string.start_screen)
+            row(startTitle, "start", "open", "launch", "home", "library") {
+                SettingsRow(icon = SfIcons.Apps, title = startTitle)
+                SegmentedControl(
+                    options = StartScreen.entries.map { it.localizedLabel() },
+                    selectedIndex = StartScreen.entries.indexOf(startScreen),
+                    onSelect = { AppSettings.setStartScreen(StartScreen.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
             val automixTitle = stringResource(R.string.automix)
@@ -1807,11 +1843,23 @@ fun SettingsScreen(
                 )
             }
             val clearImageCacheTitle = stringResource(R.string.clear_image_cache)
+            // How much artwork is on disk, read once when the row is first drawn
+            // rather than on every frame; the row is the only thing that shows
+            // it, and it changes only when the cache is cleared.
+            val artworkCacheMb = remember(clearImageCacheTitle) {
+                runCatching {
+                    (SingletonImageLoader.get(context).diskCache?.size ?: 0L) / (1024L * 1024L)
+                }.getOrDefault(0L)
+            }
             row(clearImageCacheTitle, "cache", "artwork", "free space") {
                 SettingsRow(
                     icon = SfIcons.DeleteSweep,
                     title = clearImageCacheTitle,
-                    subtitle = stringResource(R.string.clear_image_cache_subtitle),
+                    subtitle = if (artworkCacheMb > 0) {
+                        stringResource(R.string.image_cache_size, artworkCacheMb)
+                    } else {
+                        stringResource(R.string.clear_image_cache_subtitle)
+                    },
                     onClick = {
                         val loader = SingletonImageLoader.get(context)
                         loader.memoryCache?.clear()
@@ -2434,6 +2482,31 @@ private fun AppTheme.localizedLabel(): String = stringResource(
         AppTheme.PAPER -> R.string.app_theme_paper
         AppTheme.GLASS -> R.string.app_theme_glass
         AppTheme.POSTER -> R.string.app_theme_poster
+    },
+)
+
+@Composable
+private fun MiniPlayerTap.localizedLabel(): String = stringResource(
+    when (this) {
+        MiniPlayerTap.PLAYER -> R.string.mini_player_tap_player
+        MiniPlayerTap.PLAY_PAUSE -> R.string.mini_player_tap_play
+    },
+)
+
+@Composable
+private fun NotificationButtons.localizedLabel(): String = stringResource(
+    when (this) {
+        NotificationButtons.BOTH -> R.string.notification_buttons_both
+        NotificationButtons.FAVORITE -> R.string.notification_buttons_favorite
+        NotificationButtons.NONE -> R.string.notification_buttons_none
+    },
+)
+
+@Composable
+private fun StartScreen.localizedLabel(): String = stringResource(
+    when (this) {
+        StartScreen.HOME -> R.string.start_screen_home
+        StartScreen.LIBRARY -> R.string.start_screen_library
     },
 )
 

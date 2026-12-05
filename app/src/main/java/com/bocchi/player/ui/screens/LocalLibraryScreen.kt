@@ -189,7 +189,7 @@ fun LocalLibraryScreen(
                 }
             }
         }
-        AnimatedVisibility(
+        AlphabetStrip(
             visible = alphabetical && indexLetters.size > 1,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -197,16 +197,41 @@ fun LocalLibraryScreen(
                     end = 2.dp,
                     bottom = contentPadding.calculateBottomPadding() + 16.dp,
                 ),
-            enter = fadeIn() + slideInHorizontally { it / 2 },
-            exit = fadeOut() + slideOutHorizontally { it / 2 },
-        ) {
-            AlphabetIndex(
-                letters = indexLetters,
-                songStarts = indexStarts,
-                songOffset = songOffset,
-                listState = listState,
-            )
+            letters = indexLetters,
+            songStarts = indexStarts,
+            songOffset = songOffset,
+            listState = listState,
+        )
         }
-        }
+    }
+}
+
+/**
+ * The letter strip, with its own slide so it leaves rather than vanishes when
+ * the order stops being alphabetical. Kept out of the page's Column scope on
+ * purpose: inside that scope the call resolves to the Column's own
+ * AnimatedVisibility, which cannot be placed in the Box the strip sits in.
+ */
+@Composable
+private fun AlphabetStrip(
+    visible: Boolean,
+    modifier: Modifier = Modifier,
+    letters: List<String>,
+    songStarts: List<Int>,
+    songOffset: Int,
+    listState: LazyListState,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn() + slideInHorizontally { it / 2 },
+        exit = fadeOut() + slideOutHorizontally { it / 2 },
+    ) {
+        AlphabetIndex(
+            letters = letters,
+            songStarts = songStarts,
+            songOffset = songOffset,
+            listState = listState,
+        )
     }
 }

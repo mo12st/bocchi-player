@@ -33,6 +33,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.bocchi.player.R
+import com.bocchi.player.data.model.HomeShelf
+import com.bocchi.player.data.model.ShelfItem
 import com.bocchi.player.data.model.Song
 import com.bocchi.player.data.settings.LocalMusicSort
 import com.bocchi.player.data.sortedForLibrary
@@ -63,6 +65,14 @@ fun LocalLibraryScreen(
     onSongMore: ((Song) -> Unit)? = null,
     /** The way into the folders page: artists, albums, playlists and directories. */
     onOpenFolders: (() -> Unit)? = null,
+    /**
+     * The device's albums and artists, as the cards the rest of the app draws
+     * for a collection. Empty when the tags name nothing worth a shelf, which
+     * is what a folder of loose files looks like.
+     */
+    extraShelves: List<HomeShelf> = emptyList(),
+    onShelfItemClick: (ShelfItem) -> Unit = {},
+    onShelfItemLongPress: (ShelfItem) -> Unit = {},
 ) {
     val sorted = remember(songs, sort) { songs.sortedForLibrary(sort) }
     Column(modifier.fillMaxSize()) {
@@ -118,15 +128,31 @@ fun LocalLibraryScreen(
                 }
             }
         }
-        if (sorted.isEmpty()) {
-            MessageState(stringResource(R.string.home_local_empty))
-        } else {
-            // The top padding already sits above the header; the list keeps only the
-            // bottom clearance for the mini player and tab bar, so no gap is doubled.
-            LazyColumn(
-                state = listState,
-                contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp),
-            ) {
+        // The top padding already sits above the header; the list keeps only the
+        // bottom clearance for the mini player and tab bar, so no gap is doubled.
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp),
+        ) {
+            // The collections first, in the same cards the account's library
+            // uses, so this page reads as a library rather than a file dump:
+            // a phone's tags do name albums and artists, and until now the only
+            // way to see them was to leave the tab for the folders page.
+            extraShelves.forEach { shelf ->
+                item(key = "shelf:${shelf.title}") {
+                    LibraryGridShelf(
+                        shelf = shelf,
+                        onItemClick = onShelfItemClick,
+                        onItemLongPress = onShelfItemLongPress,
+                        onShowAll = null,
+                    )
+                }
+            }
+            if (sorted.isEmpty()) {
+                item(key = "empty") {
+                    MessageState(stringResource(R.string.home_local_empty))
+                }
+            } else {
                 itemsIndexed(sorted, key = { _, song -> song.videoId }) { index, song ->
                     SongRow(
                         song = song,

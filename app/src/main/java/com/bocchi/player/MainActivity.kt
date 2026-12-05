@@ -205,6 +205,8 @@ import com.bocchi.player.ui.screens.SourcesScreen
 import com.bocchi.player.data.sources.TrackMatcher
 import com.bocchi.player.ui.screens.SpotifyCanvasAuthScreen
 import com.bocchi.player.ui.screens.SpotifyLibraryScreen
+import com.bocchi.player.ui.rememberDeviceShelves
+import com.bocchi.player.ui.rememberMixedShelves
 import com.bocchi.player.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.bocchi.player.playback.AudioCache
 import com.bocchi.player.playback.LinkRequest
@@ -3971,10 +3973,9 @@ private fun BocchiApp(
                             // songs, artists and albums — sortable, and nothing
                             // here asks anyone to sign in.
                             else -> if (homeSource == HOME_SOURCE_LOCAL || homeSource == HOME_SOURCE_MIXED) {
-                                // The phone's own files: every song in one list,
-                                // in whatever order the sort menu says. Nothing
-                                // here asks anyone to sign in.
-                                val localSort by AppSettings.localMusicSort.collectAsStateWithLifecycle()
+                                // The phone's own files, read once for both modes
+                                // that show them: Local lists every song, Mixed
+                                // folds the same tags into its own page.
                                 var localSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
                                 LaunchedEffect(mediaGranted) {
                                     if (mediaGranted) {
@@ -3983,38 +3984,85 @@ private fun BocchiApp(
                                         }.getOrDefault(emptyList())
                                     }
                                 }
-                                LocalLibraryScreen(
-                                    songs = localSongs,
-                                    sort = localSort,
-                                    onSortChange = AppSettings::setLocalMusicSort,
-                                    listState = rememberLazyListState(),
-                                    currentSong = player.song,
-                                    isPlaying = player.isPlaying,
-                                    onSongClick = { list, index ->
-                                        playFrom(
-                                            list,
-                                            index,
-                                            QueueSource(
-                                                context.getString(R.string.local_music),
-                                                PlaybackSourceType.BROWSE,
-                                                "local:all",
-                                            ),
-                                        )
-                                    },
-                                    onSongLongPress = { openSongMenu(it) },
-                                    onOpenFolders = {
-                                        onLibraryItemClick(
-                                            ShelfItem(
-                                                title = context.getString(R.string.local_music),
-                                                subtitle = context.getString(R.string.audio_files_on_device),
-                                                thumbnailUrl = null,
-                                                videoId = null,
-                                                browseId = "local:all",
-                                            ),
-                                        )
-                                    },
-                                    contentPadding = listPadding,
-                                )
+                                if (homeSource == HOME_SOURCE_MIXED) {
+                                    // Mixed is the one mode that merges, so this is
+                                    // the one Library page that holds all of them:
+                                    // the device's albums and artists, the Spotify
+                                    // account's playlists, and the account's own
+                                    // shelves underneath.
+                                    val mixedShelves = rememberMixedShelves(localSongs)
+                                    LibraryScreen(
+                                        signedIn = signedIn,
+                                        state = libraryState,
+                                        listState = libraryListState,
+                                        onShelfItemClick = onLibraryItemClick,
+                                        onShelfItemLongPress = onBrowseLongPress,
+                                        onNewPlaylist = { creatingPlaylist = true },
+                                        onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
+                                        onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
+                                        replay = {
+                                            LibraryReplayEntry(
+                                                cards = replayCards,
+                                                loading = replay.loading,
+                                                holder = account?.name.orEmpty(),
+                                                memberSince = replay.memberSince,
+                                                onOpenReplay = { page ->
+                                                    replayLandingPage = page
+                                                    navigator.push(AppRoute.Replay)
+                                                },
+                                            )
+                                        },
+                                        onSignIn = { webSession = WebSessionMode.SIGN_IN },
+                                        onRetry = viewModel::loadLibrary,
+                                        refreshing = MainViewModel.Feed.LIBRARY in refreshing,
+                                        onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
+                                        pullState = libraryPull,
+                                        contentPadding = listPadding,
+                                        links = emptyList(),
+                                        deviceItems = emptyList(),
+                                        extraShelves = mixedShelves,
+                                        onExtraItemClick = onLibraryItemClick,
+                                        onExtraItemLongPress = onBrowseLongPress,
+                                        onExtraShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
+                                    )
+                                } else {
+                                    val localSort by AppSettings.localMusicSort.collectAsStateWithLifecycle()
+                                    LocalLibraryScreen(
+                                        songs = localSongs,
+                                        sort = localSort,
+                                        onSortChange = AppSettings::setLocalMusicSort,
+                                        listState = rememberLazyListState(),
+                                        currentSong = player.song,
+                                        isPlaying = player.isPlaying,
+                                        onSongClick = { list, index ->
+                                            playFrom(
+                                                list,
+                                                index,
+                                                QueueSource(
+                                                    context.getString(R.string.local_music),
+                                                    PlaybackSourceType.BROWSE,
+                                                    "local:all",
+                                                ),
+                                            )
+                                        },
+                                        onSongLongPress = { openSongMenu(it) },
+                                        onOpenFolders = {
+                                            onLibraryItemClick(
+                                                ShelfItem(
+                                                    title = context.getString(R.string.local_music),
+                                                    subtitle = context.getString(R.string.audio_files_on_device),
+                                                    thumbnailUrl = null,
+                                                    videoId = null,
+                                                    browseId = "local:all",
+                                                ),
+                                            )
+                                        },
+                                        contentPadding = listPadding,
+                                        extraShelves = rememberDeviceShelves(localSongs),
+                                        onShelfItemClick = onLibraryItemClick,
+                                        onShelfItemLongPress = onBrowseLongPress,
+                                    )
+                                }
                             } else if (homeSource == HOME_SOURCE_SPOTIFY) {
                                 // Spotify's own library: Liked Songs and the
                                 // account's playlists, the same screen the

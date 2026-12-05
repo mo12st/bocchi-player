@@ -46,6 +46,7 @@
     <string name="download_addon_needs_lossless_output">%1$s مابيشغّلش موسيقى غير لما تكون سماعة سلك أو USB أو LDAC موصّلة. التنزيل هيتخطاه لحد ما توصّل واحدة، فبنحفظ أغانيك من مصادرك التانية.</string>
     <string name="audio_files_on_device">ملفات الصوت على الجهاز</string>
     <string name="on_device">على الجهاز</string>
+    <string name="library_from_device">من جهازك</string>
     <string name="playlists">قوائم التشغيل</string>
     <string name="new_playlist">قائمة تشغيل جديدة</string>
     <string name="saved_to_youtube_music">اتحفظت في YouTube Music</string>

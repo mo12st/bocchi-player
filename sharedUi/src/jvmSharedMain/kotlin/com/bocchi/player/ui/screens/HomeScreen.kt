@@ -777,7 +777,7 @@ private const val LOGO_ASPECT = 730f / 484f
  * Home and Explore never pass it, so their heading is unchanged.
  */
 @Composable
-internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() -> Unit)? = null) {
+fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() -> Unit)? = null) {
     val displayTitle = localizeShelfTitle(title)
     val displaySubtitle = localizeShelfSubtitle(subtitle)
     Row(
@@ -1105,7 +1105,7 @@ val VIDEO_CARD_WIDTH: Dp get() = if (VideoThumbnails.square) SHELF_CARD_WIDTH el
  * it rather than as a button bolted above them.
  */
 @Composable
-internal fun NewShelfCard(
+fun NewShelfCard(
     icon: ImageVector,
     label: String,
     subtitle: String,
@@ -1193,7 +1193,7 @@ private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun ShelfCard(
+fun ShelfCard(
     item: ShelfItem,
     onClick: () -> Unit,
     onLongPress: (() -> Unit)? = null,

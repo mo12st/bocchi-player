@@ -1,5 +1,6 @@
 package com.bocchi.player.ui.screens
 
+import com.bocchi.player.data.AppUpdateChecker
 import com.bocchi.player.ui.icons.SfIcons
 import com.bocchi.player.wear.WatchInstaller
 import android.content.Context
@@ -1918,6 +1919,8 @@ fun SettingsScreen(
             SettingsGroup {
                 SettingsRow(icon = SfIcons.Extension, title = "Bocchi", subtitle = version.orEmpty())
                 RowDivider()
+                AppUpdateRows(current = version.orEmpty())
+                RowDivider()
                 SettingsRow(
                     icon = Icons.Rounded.Info,
                     title = stringResource(R.string.settings_license),
@@ -3550,6 +3553,81 @@ private fun ColorThemePicker(title: String) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
+        )
+    }
+}
+
+
+/**
+ * About: check GitHub Releases for a newer build, then download (with
+ * progress, size and SHA-256 verified by [AppUpdateChecker]) and hand the APK
+ * to Android's installer. Same code as the launch reminder and the top-bar
+ * icon; this is the on-demand version.
+ */
+@Composable
+private fun AppUpdateRows(current: String) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val available by AppUpdateChecker.available.collectAsStateWithLifecycle()
+    val download by AppUpdateChecker.download.collectAsStateWithLifecycle()
+    var checking by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<AppUpdateChecker.CheckResult?>(null) }
+
+    val subtitle = when {
+        checking -> stringResource(R.string.update_checking)
+        available != null -> stringResource(R.string.update_current_latest, current, available?.version.orEmpty())
+        result is AppUpdateChecker.CheckResult.UpToDate -> stringResource(R.string.update_up_to_date, current)
+        result is AppUpdateChecker.CheckResult.Failed -> stringResource(R.string.update_check_failed)
+        else -> stringResource(R.string.update_current_only, current)
+    }
+    SettingsRow(
+        icon = Icons.Rounded.Info,
+        title = stringResource(R.string.update_check),
+        subtitle = subtitle,
+        enabled = !checking,
+        onClick = {
+            checking = true
+            scope.launch {
+                result = AppUpdateChecker.check()
+                checking = false
+            }
+        },
+    )
+    val info = available ?: return
+    RowDivider()
+    val state = download
+    val hasApk = info.apkUrl != null
+    SettingsRow(
+        icon = SfIcons.Download,
+        title = when (state) {
+            is AppUpdateChecker.DownloadState.Ready -> stringResource(R.string.update_install, info.version)
+            is AppUpdateChecker.DownloadState.Downloading -> stringResource(R.string.update_cancel_download)
+            else -> stringResource(R.string.update_action, info.version)
+        },
+        subtitle = when (state) {
+            is AppUpdateChecker.DownloadState.Ready -> stringResource(R.string.update_ready_hint)
+            is AppUpdateChecker.DownloadState.Downloading ->
+                stringResource(R.string.update_downloading, (state.fraction * 100).toInt())
+            is AppUpdateChecker.DownloadState.Failed -> state.message
+            else -> if (hasApk) stringResource(R.string.update_hint) else stringResource(R.string.update_no_apk)
+        },
+        onClick = {
+            when (state) {
+                is AppUpdateChecker.DownloadState.Ready -> AppUpdateChecker.installApk(context, state.file)
+                is AppUpdateChecker.DownloadState.Downloading -> AppUpdateChecker.cancelDownload()
+                else -> if (hasApk) {
+                    AppUpdateChecker.resetDownload()
+                    scope.launch { AppUpdateChecker.downloadApk(context) }
+                } else {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.releaseUrl)))
+                }
+            }
+        },
+    )
+    if (state is AppUpdateChecker.DownloadState.Downloading) {
+        androidx.compose.material3.LinearProgressIndicator(
+            progress = { state.fraction },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
         )
     }
 }

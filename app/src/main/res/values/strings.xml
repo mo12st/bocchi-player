@@ -1631,4 +1631,17 @@
     <string name="color_theme_ytmusic">Black and red</string>
     <string name="color_theme_vinyl">Record player</string>
     <string name="color_theme_ipod">Classic player</string>
+    <string name="update_check">Check for update</string>
+    <string name="update_checking">Checking GitHub releases…</string>
+    <string name="update_current_only">Current version %1$s</string>
+    <string name="update_current_latest">Current %1$s · Latest %2$s</string>
+    <string name="update_up_to_date">You are up to date (%1$s)</string>
+    <string name="update_check_failed">Could not reach GitHub. Try again.</string>
+    <string name="update_action">Update to %1$s</string>
+    <string name="update_install">Install %1$s</string>
+    <string name="update_cancel_download">Cancel download</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_hint">Downloads the APK and checks its SHA-256. Android then shows its own install screen, and Bocchi needs the “install unknown apps” permission once.</string>
+    <string name="update_ready_hint">Downloaded and verified. Android will ask you to confirm the install.</string>
+    <string name="update_no_apk">This release has no APK for your device. Tap to open the release page.</string>
 </resources>

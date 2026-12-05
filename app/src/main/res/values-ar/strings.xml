@@ -1658,4 +1658,17 @@
     <string name="color_theme_ytmusic">أسود وأحمر</string>
     <string name="color_theme_vinyl">مشغّل اسطوانات</string>
     <string name="color_theme_ipod">مشغّل كلاسيكي</string>
+    <string name="update_check">دوّر على تحديث</string>
+    <string name="update_checking">بدوّر في إصدارات GitHub…</string>
+    <string name="update_current_only">النسخة الحالية %1$s</string>
+    <string name="update_current_latest">الحالية %1$s · الأحدث %2$s</string>
+    <string name="update_up_to_date">عندك آخر نسخة (%1$s)</string>
+    <string name="update_check_failed">معرفتش أوصل لـ GitHub. جرّب تاني.</string>
+    <string name="update_action">حدّث لنسخة %1$s</string>
+    <string name="update_install">ثبّت %1$s</string>
+    <string name="update_cancel_download">إلغاء التنزيل</string>
+    <string name="update_downloading">بيتنزّل… %1$d%%</string>
+    <string name="update_hint">بينزّل ملف APK ويتأكد من SHA-256. بعدها أندرويد هيظهر شاشة التثبيت بتاعته، وبوتشي محتاج إذن «تثبيت التطبيقات غير المعروفة» مرة واحدة.</string>
+    <string name="update_ready_hint">اتنزّل واتأكدنا منه. أندرويد هيطلب منك تأكيد التثبيت.</string>
+    <string name="update_no_apk">الإصدار ده مفيهوش APK لجهازك. اضغط لفتح صفحة الإصدار.</string>
 </resources>

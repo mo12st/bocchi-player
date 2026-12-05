@@ -37,6 +37,12 @@
     <string name="downloaded_songs">الأغاني المنزّلة</string>
     <string name="local_music">الموسيقى اللي على الجهاز</string>
     <string name="search_source_addons">الإضافات</string>
+    <string name="search_source_device">جهازك</string>
+    <string name="search_spotify_hint">دوّر على Spotify</string>
+    <string name="search_spotify_empty">اكتب اسم عشان تدوّر على Spotify.</string>
+    <string name="search_spotify_no_results">مفيش حاجة على Spotify لـ \"%1$s\".</string>
+    <string name="search_spotify_signed_out">سجّل دخول Spotify عشان تدوّر فيه.</string>
+    <string name="search_spotify_unreachable">Spotify ماردّش. جرّب تاني.</string>
     <string name="search_addons_none">مفيش إضافات متفعّلة. ضيف واحدة من الإعدادات ← المصادر.</string>
     <string name="addon_blocked_title">مش قادر أشغّل الأغنية دي</string>
     <string name="addon_blocked_quality">جودة الصوت على %1$s متظبطة على %2$s. أغاني %3$s بتشتغل بجودة Lossless بس، غيّرها من الإعدادات ← جودة الصوت عشان تشغّل دي.</string>

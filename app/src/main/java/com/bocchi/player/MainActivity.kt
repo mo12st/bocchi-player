@@ -4329,17 +4329,17 @@ private fun BocchiApp(
                                 onQueryChange = viewModel::onQueryChange,
                                 onSubmit = viewModel::submitSearch,
                                 focusRequester = searchFieldFocus,
-                                placeholder = org.jetbrains.compose.resources.stringResource(
-                                    if (searchSource == SearchSource.SPOTIFY) {
-                                        SharedRes.string.search_spotify_hint
-                                    } else if (searchSource == SearchSource.DEVICE) {
-                                        SharedRes.string.search_library_hint
-                                    } else if (searchSource == SearchSource.ADDONS) {
-                                        SharedRes.string.search_addons_hint
-                                    } else {
-                                        SharedRes.string.search_hint
-                                    },
-                                ),
+                                placeholder = if (searchSource == SearchSource.SPOTIFY) {
+                                    androidx.compose.ui.res.stringResource(R.string.search_spotify_hint)
+                                } else {
+                                    org.jetbrains.compose.resources.stringResource(
+                                        when (searchSource) {
+                                            SearchSource.DEVICE -> SharedRes.string.search_library_hint
+                                            SearchSource.ADDONS -> SharedRes.string.search_addons_hint
+                                            else -> SharedRes.string.search_hint
+                                        },
+                                    )
+                                },
                             )
                         }
                     } else null,

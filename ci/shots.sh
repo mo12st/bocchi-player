@@ -405,20 +405,29 @@ adb logcat -d | grep -E "FATAL|Process com.bocchi|has died|lowmemorykiller|Killi
 # open Now Playing there too. The track titles stay Latin, so the same tap
 # works in either locale.
 adb shell "cmd locale set-app-locales $P --locales ar-EG" || adb shell "settings put system system_locales ar-EG" || true
-adb shell am force-stop $P; adb shell am start -n $P/com.bocchi.player.MainActivity; sleep 22
+adb shell am force-stop $P; adb shell am start -n $P/com.bocchi.player.MainActivity; sleep 18
+# Wait until Arabic is actually on screen before shooting anything: the locale
+# switch lands late on a cold start, and a shot taken one second early was an
+# English screen under an Arabic filename, which then failed its own check and
+# took the Library and Explore shots down with it.
+for i in $(seq 1 15); do
+  adb shell uiautomator dump /sdcard/ui_ar_wait.xml >/dev/null 2>&1 || true
+  if adb shell cat /sdcard/ui_ar_wait.xml 2>/dev/null | grep -q "موسيقتك"; then break; fi
+  sleep 3
+done
 shot_expect shots/04_arabic_home.png "موسيقتك" 'adb shell am start -n $P/com.bocchi.player.MainActivity; sleep 15'
 adb shell uiautomator dump /sdcard/ui_ar.xml; adb pull /sdcard/ui_ar.xml shots/ui_arabic_home.xml || true
 # The Local library in Arabic: the strip's letters and its side in a right to
 # left layout are the point of this one.
 tap_text "المكتبة" || tap_text "Library" || true
-sleep 6
-shot_expect shots/04f_arabic_library.png "الألبومات" 'tap_text "المكتبة"'
+sleep 10
+shot_expect shots/04f_arabic_library.png "الألبومات" 'tap_text "المكتبة"; sleep 6'
 # Explore in Arabic: the source control under the search field has to read as
 # one control, with the selected pill sitting over its own label rather than on
 # an empty slot at the other end.
 tap_text "استكشف" || tap_text "Explore" || true
-sleep 6
-shot_expect shots/04g_arabic_explore.png "YouTube" 'tap_text "استكشف"'
+sleep 10
+shot_expect shots/04g_arabic_explore.png "YouTube" 'tap_text "استكشف"; sleep 6'
 tap_text "الرئيسية" || tap_text "Home" || true
 sleep 4
 tap_mini_player "Afterglow" || true

@@ -392,6 +392,13 @@ adb exec-out screencap -p > shots/02d_source_menu.png
 tap_text "YouTube Music" || true
 sleep 6
 adb exec-out screencap -p > shots/02e_source_youtube.png
+# The Library tab for this source: the page this release changed most, and the
+# one nothing else in this script ever opens.
+tap_text "Library" || true
+sleep 5
+adb exec-out screencap -p > shots/02e2_library_youtube.png
+tap_text "Home" || true
+sleep 2
 adb shell input keyevent 4
 sleep 2
 tap_text "YouTube Music" || true
@@ -399,6 +406,12 @@ sleep 2
 tap_text "Spotify" || true
 sleep 6
 adb exec-out screencap -p > shots/02f_source_spotify.png
+# Spotify's Library, which is a grid of cover cards as of 0.1.20.
+tap_text "Library" || true
+sleep 5
+adb exec-out screencap -p > shots/02f2_library_spotify.png
+tap_text "Home" || true
+sleep 2
 
 ls -la shots
 

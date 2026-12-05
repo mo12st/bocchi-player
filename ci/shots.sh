@@ -413,6 +413,12 @@ adb shell uiautomator dump /sdcard/ui_ar.xml; adb pull /sdcard/ui_ar.xml shots/u
 tap_text "المكتبة" || tap_text "Library" || true
 sleep 6
 shot_expect shots/04f_arabic_library.png "الألبومات" 'tap_text "المكتبة"'
+# Explore in Arabic: the source control under the search field has to read as
+# one control, with the selected pill sitting over its own label rather than on
+# an empty slot at the other end.
+tap_text "استكشف" || tap_text "Explore" || true
+sleep 6
+shot_expect shots/04g_arabic_explore.png "YouTube" 'tap_text "استكشف"'
 tap_text "الرئيسية" || tap_text "Home" || true
 sleep 4
 tap_mini_player "Afterglow" || true

@@ -32,6 +32,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -88,9 +91,19 @@ fun PillSegmentedControl(
         val labelPadding = with(density) { LABEL_PADDING.toPx() }
         val viewport = constraints.maxWidth.toFloat()
         val room = viewport - inset * 2f
-        val natural = remember(options, style, measurer, density) {
-            options.map { label ->
-                measurer.measure(label, style, maxLines = 1, softWrap = false).size.width + labelPadding * 2f
+        // Laid out in the order the eye reads it: in Arabic that is the reverse
+        // of the caller's list. The reversal is done here, on the slots, rather
+        // than left to the layout direction, because the pill and the labels
+        // have to share one coordinate space. They did not before: the pill was
+        // placed one way and the words the other, so in RTL the pill sat on an
+        // empty slot at one end while the labels slid to the other.
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        val order = remember(options, rtl) {
+            if (rtl) options.indices.reversed().toList() else options.indices.toList()
+        }
+        val natural = remember(options, order, style, measurer, density) {
+            order.map { index ->
+                measurer.measure(options[index], style, maxLines = 1, softWrap = false).size.width + labelPadding * 2f
             }
         }
         val needed = natural.sum()
@@ -102,23 +115,36 @@ fun PillSegmentedControl(
         }
         val starts = widths.runningFold(inset) { start, width -> start + width }
         val contentWidth = if (scrolls) needed + inset * 2f else viewport
+        val selectedSlot = selected?.let { order.indexOf(it) }
 
         val motion: AnimationSpec<Float> = if (reduceAnimation) snap() else spring(PILL_DAMPING, Spring.StiffnessMediumLow)
-        val pillStart by animateFloatAsState(selected?.let(starts::get) ?: 0f, motion, label = "segmentStart")
-        val pillWidth by animateFloatAsState(selected?.let(widths::get) ?: 0f, motion, label = "segmentWidth")
+        val pillStart by animateFloatAsState(
+            selectedSlot?.let(starts::get) ?: 0f,
+            motion,
+            label = "segmentStart",
+        )
+        val pillWidth by animateFloatAsState(
+            selectedSlot?.let(widths::get) ?: 0f,
+            motion,
+            label = "segmentWidth",
+        )
 
         val scroll = rememberScrollState()
         // The selection centred, as far as the ends allow: there at once the
         // first time, slid there after.
         val placed = remember { booleanArrayOf(false) }
         LaunchedEffect(selected, natural, viewport) {
-            if (!scrolls || selected == null) return@LaunchedEffect
+            if (!scrolls || selectedSlot == null) return@LaunchedEffect
             val max = snapshotFlow { scroll.maxValue }.first { it > 0 }
-            val centred = (starts[selected] + widths[selected] / 2f - viewport / 2f).roundToInt().coerceIn(0, max)
+            val centred = (starts[selectedSlot] + widths[selectedSlot] / 2f - viewport / 2f)
+                .roundToInt().coerceIn(0, max)
             if (placed[0] && !reduceAnimation) scroll.animateScrollTo(centred) else scroll.scrollTo(centred)
             placed[0] = true
         }
 
+        // Everything below is placed in pixels from the left, so the container
+        // is pinned to LTR: the mirroring has already happened, in [order].
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         Box(
             Modifier
                 .fillMaxWidth()
@@ -144,7 +170,7 @@ fun PillSegmentedControl(
                     .width(with(density) { contentWidth.toDp() })
                     .padding(vertical = TRACK_PADDING),
             ) {
-                if (selected != null) {
+                if (selectedSlot != null) {
                     Box(
                         Modifier
                             .matchParentSize()
@@ -161,11 +187,11 @@ fun PillSegmentedControl(
                             .background(pillColor),
                     )
                 }
-                options.forEachIndexed { index, label ->
+                order.forEachIndexed { slot, index ->
                     Box(
                         modifier = Modifier
-                            .atX(starts[index])
-                            .width(with(density) { widths[index].toDp() })
+                            .atX(starts[slot])
+                            .width(with(density) { widths[slot].toDp() })
                             .clickable(
                                 enabled = enabled && index !in disabled,
                                 interactionSource = null,
@@ -180,7 +206,7 @@ fun PillSegmentedControl(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = label,
+                            text = options[index],
                             style = style,
                             color = if (index in disabled) labelColor.copy(alpha = DISABLED_LABEL_ALPHA) else labelColor,
                             maxLines = 1,
@@ -190,7 +216,7 @@ fun PillSegmentedControl(
                 }
             }
         }
-    }
+        }
 }
 
 /** Placed [x] pixels along. */

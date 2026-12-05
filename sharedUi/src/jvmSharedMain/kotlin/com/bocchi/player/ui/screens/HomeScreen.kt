@@ -535,7 +535,9 @@ private fun HomeTitle(
     modifier: Modifier = Modifier,
 ) {
     val style = MaterialTheme.typography.displayLarge
-    val logoHeight = with(LocalDensity.current) { (style.fontSize * LOGO_TO_FONT).toDp() }
+    val density = LocalDensity.current
+    val logoHeight = with(density) { (style.fontSize * LOGO_TO_FONT).toDp() }
+    val logoFontSize = with(density) { logoHeight.toSp() }
     // The wordmark is not the picker any more: the source name under it is, the
     // way his crop has it. One tap there opens the three sources.
     var pickSource by remember { mutableStateOf(false) }
@@ -560,7 +562,7 @@ private fun HomeTitle(
                 .padding(end = AVATAR_ROOM),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Wordmark(fontSize = logoHeight.toSp())
+            Wordmark(fontSize = logoFontSize)
             if (replayYear != null) {
                 Spacer(Modifier.width(10.dp))
                 ReplayYearButton(replayYear, height = logoHeight * 1.1f)

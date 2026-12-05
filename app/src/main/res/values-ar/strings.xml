@@ -1681,6 +1681,14 @@
     <string name="update_ready_hint">اتنزّل واتأكدنا منه. أندرويد هيطلب منك تأكيد التثبيت.</string>
     <string name="update_no_apk">الإصدار ده مفيهوش APK لجهازك. اضغط لفتح صفحة الإصدار.</string>
     <string name="spotify_no_match">معرفتش ألاقي ده على YouTube Music.</string>
+    <string name="art_shape">شكل الغلاف</string>
+    <string name="art_shape_square">مربع</string>
+    <string name="art_shape_rounded">حواف دائرية</string>
+    <string name="art_shape_circle">دايرة</string>
+    <string name="progress_style">شريط التقدم</string>
+    <string name="progress_style_thin">رفيع</string>
+    <string name="progress_style_thick">عريض</string>
+    <string name="tab_labels">أسماء التابات في الشريط</string>
     <string name="notification_buttons">أزرار الإشعار</string>
     <string name="notification_buttons_both">مفضلة + عشوائي</string>
     <string name="notification_buttons_favorite">مفضلة بس</string>

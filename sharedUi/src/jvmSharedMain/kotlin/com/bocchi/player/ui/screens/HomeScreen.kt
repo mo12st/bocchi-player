@@ -9,6 +9,7 @@ import androidx.compose.ui.text.font.FontFamily
 import org.jetbrains.compose.resources.Font
 import androidx.compose.ui.unit.TextUnit
 import com.bocchi.player.ui.player.PlayerSettings
+import com.bocchi.player.ui.theme.LocalArtShape
 import com.bocchi.player.ui.theme.LocalCardRadius
 import com.bocchi.player.ui.theme.LocalHeadingScale
 import com.bocchi.player.ui.theme.LocalHeadingWeight
@@ -824,8 +825,8 @@ private fun ContinueListeningBanner(item: ShelfItem, onClick: (ShelfItem) -> Uni
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(56.dp)
-                    .clip(RoundedCornerShape(LocalCardRadius.current))
-                    .thumbnailBorder(RoundedCornerShape(LocalCardRadius.current))
+                    .clip(LocalArtShape.current)
+                    .thumbnailBorder(LocalArtShape.current)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             Spacer(Modifier.width(12.dp))
@@ -1294,8 +1295,8 @@ fun VideoShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(VIDEO_ASPECT)
-                .clip(RoundedCornerShape(LocalCardRadius.current))
-                .thumbnailBorder(RoundedCornerShape(LocalCardRadius.current))
+                .clip(LocalArtShape.current)
+                .thumbnailBorder(LocalArtShape.current)
                 .background(placeholderColor),
         ) {
             AsyncImage(
@@ -1490,8 +1491,8 @@ fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(LocalCardRadius.current))
-                        .thumbnailBorder(RoundedCornerShape(LocalCardRadius.current))
+                        .clip(LocalArtShape.current)
+                        .thumbnailBorder(LocalArtShape.current)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     AsyncImage(

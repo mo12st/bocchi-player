@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.bocchi.player.ui.theme.BarPill
 import com.bocchi.player.ui.theme.LocalBarCorner
+import com.bocchi.player.ui.theme.LocalTabLabels
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -274,7 +275,7 @@ fun GlassNavBar(
                 // even when the phone's font size is turned up; at 1.3x a word
                 // like "استكشف" no longer fits its tab and was cut to "ستكش..".
                 val density = androidx.compose.ui.platform.LocalDensity.current
-                androidx.compose.runtime.CompositionLocalProvider(
+                if (LocalTabLabels.current) androidx.compose.runtime.CompositionLocalProvider(
                     androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
                         density.density,
                         fontScale = minOf(density.fontScale, 1f),

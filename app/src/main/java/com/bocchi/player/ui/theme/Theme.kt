@@ -10,7 +10,9 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.RectangleShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalDensity
@@ -21,12 +23,17 @@ import com.bocchi.player.data.settings.LookCorners
 import com.bocchi.player.data.settings.LookLabels
 import com.bocchi.player.data.settings.LookTypeScale
 import com.bocchi.player.data.settings.AppTextScale
+import com.bocchi.player.data.settings.ArtShape
+import com.bocchi.player.data.settings.ProgressStyle
 import com.bocchi.player.ui.theme.LocalCardRadius
 import com.bocchi.player.ui.theme.LocalHeadingScale
 import com.bocchi.player.ui.theme.LocalHeadingWeight
 import com.bocchi.player.ui.theme.LocalSectionLabelCaps
 import com.bocchi.player.ui.theme.LocalBarCorner
 import com.bocchi.player.ui.theme.BarPill
+import com.bocchi.player.ui.theme.LocalArtShape
+import com.bocchi.player.ui.theme.LocalTabLabels
+import com.bocchi.player.ui.theme.LocalThickProgress
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -347,6 +354,9 @@ fun BocchiTheme(
     lookTypeScale: LookTypeScale = LookTypeScale.THEME,
     textScale: AppTextScale = AppTextScale.DEFAULT,
     highContrast: Boolean = false,
+    artShape: ArtShape = ArtShape.ROUNDED,
+    progressStyle: ProgressStyle = ProgressStyle.THIN,
+    tabLabels: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     val look = remember(appTheme) { lookFor(appTheme) }
@@ -407,8 +417,18 @@ fun BocchiTheme(
     val scaledDensity = remember(density, textScale) {
         Density(density.density, density.fontScale * textScale.scale)
     }
+    val covers = remember(artShape, cardRadius) {
+        when (artShape) {
+            ArtShape.SQUARE -> RectangleShape
+            ArtShape.ROUNDED -> RoundedCornerShape(cardRadius)
+            ArtShape.CIRCLE -> CircleShape
+        }
+    }
     CompositionLocalProvider(
         LocalDensity provides scaledDensity,
+        LocalArtShape provides covers,
+        LocalTabLabels provides tabLabels,
+        LocalThickProgress provides (progressStyle == ProgressStyle.THICK),
         LocalCardRadius provides cardRadius,
         LocalBarCorner provides barCorner,
         LocalSectionLabelCaps provides labelCaps,

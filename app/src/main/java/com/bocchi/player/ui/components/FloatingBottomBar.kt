@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.bocchi.player.ui.theme.BarPill
+import com.bocchi.player.ui.theme.LocalTabLabels
 import com.bocchi.player.ui.theme.LocalBarCorner
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -389,6 +390,8 @@ private fun BottomBarItem(
         label = "tabScale",
     )
     val haptics = rememberHaptics()
+    // Labels under the glyphs, or the glyphs alone.
+    val showLabels = LocalTabLabels.current
     val tint by animateColorAsState(
         targetValue = if (selected) {
             selectedTint ?: MaterialTheme.colorScheme.primary
@@ -427,8 +430,10 @@ private fun BottomBarItem(
                     scaleY = scale
                 },
         )
-        Spacer(Modifier.height(TAB_ICON_LABEL_GAP))
-        Text(
+        if (showLabels) {
+            Spacer(Modifier.height(TAB_ICON_LABEL_GAP))
+        }
+        if (showLabels) Text(
             text = tab.label,
             style = tabLabelStyle(),
             color = tint,

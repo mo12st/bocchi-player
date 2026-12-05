@@ -1654,6 +1654,14 @@
     <string name="update_ready_hint">Downloaded and verified. Android will ask you to confirm the install.</string>
     <string name="update_no_apk">This release has no APK for your device. Tap to open the release page.</string>
     <string name="spotify_no_match">Could not find that on YouTube Music.</string>
+    <string name="art_shape">Cover shape</string>
+    <string name="art_shape_square">Square</string>
+    <string name="art_shape_rounded">Rounded</string>
+    <string name="art_shape_circle">Circle</string>
+    <string name="progress_style">Progress bar</string>
+    <string name="progress_style_thin">Thin</string>
+    <string name="progress_style_thick">Thick</string>
+    <string name="tab_labels">Tab bar labels</string>
     <string name="notification_buttons">Notification buttons</string>
     <string name="notification_buttons_both">Favourite + shuffle</string>
     <string name="notification_buttons_favorite">Favourite only</string>

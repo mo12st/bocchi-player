@@ -175,6 +175,12 @@ enum class StartScreen(val tabIndex: Int) { HOME(0), LIBRARY(3) }
 /** What tapping the mini player does. */
 enum class MiniPlayerTap { PLAYER, PLAY_PAUSE }
 
+/** How an album cover is cut: square, the card's own rounding, or a circle. */
+enum class ArtShape { SQUARE, ROUNDED, CIRCLE }
+
+/** How heavy the progress bar is drawn. */
+enum class ProgressStyle { THIN, THICK }
+
 /**
  * How the app's SF Pro Display is set. [DEFAULT] draws each weight one cut
  * lighter and spaces it to Apple Music's own screens; [LEGACY] is the cut the
@@ -533,6 +539,12 @@ object AppSettings {
     val startScreen = MutableStateFlow(StartScreen.HOME)
     /** What a tap on the mini player does. */
     val miniPlayerTap = MutableStateFlow(MiniPlayerTap.PLAYER)
+    /** Covers in lists: square, rounded or a circle. */
+    val artShape = MutableStateFlow(ArtShape.ROUNDED)
+    /** The progress bar: thin, as it is today, or thicker. */
+    val progressStyle = MutableStateFlow(ProgressStyle.THIN)
+    /** Labels under the tab bar's glyphs. */
+    val tabLabels = MutableStateFlow(true)
     /**
      * Which home-screen icon the user picked. A mirror of the enabled
      * launcher alias — see [AppIcon] — kept here so the settings row can
@@ -1267,6 +1279,13 @@ object AppSettings {
         miniPlayerTap.value = runCatching {
             MiniPlayerTap.valueOf(prefs.getString(KEY_MINI_PLAYER_TAP, null) ?: MiniPlayerTap.PLAYER.name)
         }.getOrDefault(MiniPlayerTap.PLAYER)
+        artShape.value = runCatching {
+            ArtShape.valueOf(prefs.getString(KEY_ART_SHAPE, null) ?: ArtShape.ROUNDED.name)
+        }.getOrDefault(ArtShape.ROUNDED)
+        progressStyle.value = runCatching {
+            ProgressStyle.valueOf(prefs.getString(KEY_PROGRESS_STYLE, null) ?: ProgressStyle.THIN.name)
+        }.getOrDefault(ProgressStyle.THIN)
+        tabLabels.value = prefs.getBoolean(KEY_TAB_LABELS, true)
         customHue.value = prefs.getFloat(KEY_CUSTOM_HUE, 265f).coerceIn(0f, 360f)
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
@@ -1804,6 +1823,21 @@ object AppSettings {
     fun setMiniPlayerTap(value: MiniPlayerTap) {
         miniPlayerTap.value = value
         prefs.edit().putString(KEY_MINI_PLAYER_TAP, value.name).apply()
+    }
+
+    fun setArtShape(value: ArtShape) {
+        artShape.value = value
+        prefs.edit().putString(KEY_ART_SHAPE, value.name).apply()
+    }
+
+    fun setProgressStyle(value: ProgressStyle) {
+        progressStyle.value = value
+        prefs.edit().putString(KEY_PROGRESS_STYLE, value.name).apply()
+    }
+
+    fun setTabLabels(value: Boolean) {
+        tabLabels.value = value
+        prefs.edit().putBoolean(KEY_TAB_LABELS, value).apply()
     }
 
     fun setColorTheme(value: ColorTheme) {
@@ -2795,6 +2829,9 @@ object AppSettings {
     private const val KEY_NOTIFICATION_BUTTONS = "notification_buttons"
     private const val KEY_START_SCREEN = "start_screen"
     private const val KEY_MINI_PLAYER_TAP = "mini_player_tap"
+    private const val KEY_ART_SHAPE = "art_shape"
+    private const val KEY_PROGRESS_STYLE = "progress_style"
+    private const val KEY_TAB_LABELS = "tab_labels"
     private const val KEY_CUSTOM_HUE = "custom_hue"
     private const val KEY_APP_FONT = "app_font"
     private const val KEY_AUTOPLAY = "autoplay"

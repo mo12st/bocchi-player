@@ -495,6 +495,9 @@ class MainActivity : AppCompatActivity() {
             val lookTypeScale by AppSettings.lookTypeScale.collectAsStateWithLifecycle()
             val textScale by AppSettings.textScale.collectAsStateWithLifecycle()
             val highContrast by AppSettings.highContrast.collectAsStateWithLifecycle()
+            val artShape by AppSettings.artShape.collectAsStateWithLifecycle()
+            val progressStyle by AppSettings.progressStyle.collectAsStateWithLifecycle()
+            val tabLabels by AppSettings.tabLabels.collectAsStateWithLifecycle()
             val customHue by AppSettings.customHue.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
@@ -520,6 +523,9 @@ class MainActivity : AppCompatActivity() {
                 lookTypeScale = lookTypeScale,
                 textScale = textScale,
                 highContrast = highContrast,
+                artShape = artShape,
+                progressStyle = progressStyle,
+                tabLabels = tabLabels,
             ) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for Bocchi, is a page that

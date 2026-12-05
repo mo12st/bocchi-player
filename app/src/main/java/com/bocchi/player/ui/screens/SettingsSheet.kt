@@ -170,6 +170,8 @@ import com.bocchi.player.data.settings.AppTextScale
 import com.bocchi.player.data.settings.MiniPlayerTap
 import com.bocchi.player.data.settings.NotificationButtons
 import com.bocchi.player.data.settings.StartScreen
+import com.bocchi.player.data.settings.ArtShape
+import com.bocchi.player.data.settings.ProgressStyle
 import com.bocchi.player.data.settings.AppTheme
 import com.bocchi.player.data.settings.OutputPcmMode
 import com.bocchi.player.data.settings.BitPerfectMode
@@ -302,6 +304,9 @@ fun SettingsScreen(
     val notificationButtons by AppSettings.notificationButtons.collectAsStateWithLifecycle()
     val startScreen by AppSettings.startScreen.collectAsStateWithLifecycle()
     val miniPlayerTap by AppSettings.miniPlayerTap.collectAsStateWithLifecycle()
+    val artShape by AppSettings.artShape.collectAsStateWithLifecycle()
+    val progressStyle by AppSettings.progressStyle.collectAsStateWithLifecycle()
+    val tabLabels by AppSettings.tabLabels.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
@@ -1352,6 +1357,40 @@ fun SettingsScreen(
                     selectedIndex = LookTypeScale.entries.indexOf(lookTypeScale),
                     onSelect = { AppSettings.setLookTypeScale(LookTypeScale.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val artShapeTitle = stringResource(R.string.art_shape)
+            row(artShapeTitle, "cover", "artwork", "square", "circle", "rounded") {
+                SettingsRow(icon = SfIcons.Appearance, title = artShapeTitle)
+                SegmentedControl(
+                    options = ArtShape.entries.map { it.localizedLabel() },
+                    selectedIndex = ArtShape.entries.indexOf(artShape),
+                    onSelect = { AppSettings.setArtShape(ArtShape.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val progressTitle = stringResource(R.string.progress_style)
+            row(progressTitle, "progress", "bar", "scrubber", "thick", "thin") {
+                SettingsRow(icon = SfIcons.Tune, title = progressTitle)
+                SegmentedControl(
+                    options = ProgressStyle.entries.map { it.localizedLabel() },
+                    selectedIndex = ProgressStyle.entries.indexOf(progressStyle),
+                    onSelect = { AppSettings.setProgressStyle(ProgressStyle.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val tabLabelsTitle = stringResource(R.string.tab_labels)
+            row(tabLabelsTitle, "tabs", "labels", "bar", "glyphs") {
+                SettingsRow(
+                    icon = SfIcons.Appearance,
+                    title = tabLabelsTitle,
+                    trailing = {
+                        IosSwitch(
+                            checked = tabLabels,
+                            onCheckedChange = AppSettings::setTabLabels,
+                        )
+                    },
+                    onClick = { AppSettings.setTabLabels(!tabLabels) },
                 )
             }
             val appIconTitle = stringResource(R.string.app_icon)
@@ -2482,6 +2521,23 @@ private fun AppTheme.localizedLabel(): String = stringResource(
         AppTheme.PAPER -> R.string.app_theme_paper
         AppTheme.GLASS -> R.string.app_theme_glass
         AppTheme.POSTER -> R.string.app_theme_poster
+    },
+)
+
+@Composable
+private fun ArtShape.localizedLabel(): String = stringResource(
+    when (this) {
+        ArtShape.SQUARE -> R.string.art_shape_square
+        ArtShape.ROUNDED -> R.string.art_shape_rounded
+        ArtShape.CIRCLE -> R.string.art_shape_circle
+    },
+)
+
+@Composable
+private fun ProgressStyle.localizedLabel(): String = stringResource(
+    when (this) {
+        ProgressStyle.THIN -> R.string.progress_style_thin
+        ProgressStyle.THICK -> R.string.progress_style_thick
     },
 )
 

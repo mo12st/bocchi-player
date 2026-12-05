@@ -1,6 +1,8 @@
 package com.bocchi.player.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -30,3 +32,12 @@ val BarPill = 999.dp
  * ships as, so a look that does not ask for anything else keeps it.
  */
 val LocalBarCorner = staticCompositionLocalOf { BarPill }
+
+/** The shape an album cover is cut to in lists. Rounded follows the card radius. */
+val LocalArtShape = staticCompositionLocalOf<Shape> { RoundedCornerShape(12.dp) }
+
+/** Whether the tab bar shows its labels under the glyphs. */
+val LocalTabLabels = staticCompositionLocalOf { true }
+
+/** A thicker progress bar, for the scrubber and the mini player's line. */
+val LocalThickProgress = staticCompositionLocalOf { false }

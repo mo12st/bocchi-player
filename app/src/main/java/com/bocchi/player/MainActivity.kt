@@ -4330,7 +4330,9 @@ private fun BocchiApp(
                                 onSubmit = viewModel::submitSearch,
                                 focusRequester = searchFieldFocus,
                                 placeholder = org.jetbrains.compose.resources.stringResource(
-                                    if (searchSource == SearchSource.LIBRARY) {
+                                    if (searchSource == SearchSource.SPOTIFY) {
+                                        SharedRes.string.search_spotify_hint
+                                    } else if (searchSource == SearchSource.DEVICE) {
                                         SharedRes.string.search_library_hint
                                     } else if (searchSource == SearchSource.ADDONS) {
                                         SharedRes.string.search_addons_hint

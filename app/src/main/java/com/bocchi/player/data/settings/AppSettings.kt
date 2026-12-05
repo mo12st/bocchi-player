@@ -137,10 +137,12 @@ enum class ThemeMode(val label: String) {
 /**
  * The app's colour theme. [BOCCHI] is the original indigo; [AMOLED] is the same
  * accent on true black (dark mode only, light mode keeps the light palette);
- * the colour names tint the accent and the surfaces; [CUSTOM] takes its accent
+ * the colour names tint the accent and the surfaces; [SPOTIFY], [APPLE],
+ * [YTMUSIC], [VINYL] and [IPOD] are look-alike palettes (colours and corner
+ * radii only, no logos); [CUSTOM] takes its accent
  * from [AppSettings.customHue].
  */
-enum class ColorTheme { BOCCHI, AMOLED, OCEAN, FOREST, ROSE, SUNSET, CUSTOM }
+enum class ColorTheme { BOCCHI, AMOLED, OCEAN, FOREST, ROSE, SUNSET, SPOTIFY, APPLE, YTMUSIC, VINYL, IPOD, CUSTOM }
 
 /**
  * How the app's SF Pro Display is set. [DEFAULT] draws each weight one cut

@@ -199,7 +199,8 @@ val BocchiShapes = Shapes(
 
 /** Hue in degrees for each named colour theme; Bocchi and AMOLED keep the indigo palette. */
 internal fun ColorTheme.hue(custom: Float): Float? = when (this) {
-    ColorTheme.BOCCHI, ColorTheme.AMOLED -> null
+    ColorTheme.BOCCHI, ColorTheme.AMOLED, ColorTheme.SPOTIFY, ColorTheme.APPLE,
+    ColorTheme.YTMUSIC, ColorTheme.VINYL, ColorTheme.IPOD -> null
     ColorTheme.OCEAN -> 192f
     ColorTheme.FOREST -> 140f
     ColorTheme.ROSE -> 338f
@@ -218,6 +219,23 @@ private fun lightAccent(h: Float): Color {
     return hsv(h, 0.85f, 0.2f)
 }
 
+/** A look-alike theme's colours, written out; `ci/theme_contrast.py` holds the same table and checks it. */
+internal class Palette(
+    val primary: Color, val onPrimary: Color, val pc: Color, val opc: Color,
+    val bg: Color, val surface: Color, val sv: Color, val onS: Color, val onSV: Color,
+    val outline: Color, val outlineV: Color,
+)
+
+@Suppress("LongLine")
+private fun fixedPalette(theme: ColorTheme, dark: Boolean): Palette? = when (theme) {
+    ColorTheme.SPOTIFY -> if (dark) Palette(primary= Color(0xFF1ED760), onPrimary= Color(0xFF04140A), pc= Color(0xFF124D28), opc= Color(0xFFBDF7CF), bg= Color(0xFF121212), surface= Color(0xFF181818), sv= Color(0xFF252525), onS= Color(0xFFFFFFFF), onSV= Color(0xFFB3B3B3), outline= Color(0xFF3E3E3E), outlineV= Color(0xFF2A2A2A)) else Palette(primary= Color(0xFF12803B), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFFD3F5DF), opc= Color(0xFF06361A), bg= Color(0xFFFFFFFF), surface= Color(0xFFFFFFFF), sv= Color(0xFFF1F1F1), onS= Color(0xFF121212), onSV= Color(0xFF595959), outline= Color(0xFFD6D6D6), outlineV= Color(0xFFE8E8E8))
+    ColorTheme.APPLE -> if (dark) Palette(primary= Color(0xFFFF5C70), onPrimary= Color(0xFF2B0007), pc= Color(0xFF5E0F1C), opc= Color(0xFFFFD9DE), bg= Color(0xFF000000), surface= Color(0xFF1C1C1E), sv= Color(0xFF2C2C2E), onS= Color(0xFFFFFFFF), onSV= Color(0xFFA1A1A6), outline= Color(0xFF3A3A3C), outlineV= Color(0xFF2C2C2E)) else Palette(primary= Color(0xFFD1213B), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFFFFE0E4), opc= Color(0xFF5C0612), bg= Color(0xFFFFFFFF), surface= Color(0xFFFFFFFF), sv= Color(0xFFF2F2F7), onS= Color(0xFF1C1C1E), onSV= Color(0xFF636366), outline= Color(0xFFD1D1D6), outlineV= Color(0xFFE5E5EA))
+    ColorTheme.YTMUSIC -> if (dark) Palette(primary= Color(0xFFFF4D4D), onPrimary= Color(0xFF2A0505), pc= Color(0xFF5A1414), opc= Color(0xFFFFDAD6), bg= Color(0xFF030303), surface= Color(0xFF0F0F0F), sv= Color(0xFF212121), onS= Color(0xFFFFFFFF), onSV= Color(0xFFAAAAAA), outline= Color(0xFF3D3D3D), outlineV= Color(0xFF282828)) else Palette(primary= Color(0xFFCC0000), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFFFFDAD6), opc= Color(0xFF410002), bg= Color(0xFFFFFFFF), surface= Color(0xFFFFFFFF), sv= Color(0xFFF2F2F2), onS= Color(0xFF0F0F0F), onSV= Color(0xFF606060), outline= Color(0xFFD3D3D3), outlineV= Color(0xFFE5E5E5))
+    ColorTheme.VINYL -> if (dark) Palette(primary= Color(0xFFE3A857), onPrimary= Color(0xFF1A1008), pc= Color(0xFF4D3418), opc= Color(0xFFF6E0BC), bg= Color(0xFF16100B), surface= Color(0xFF1F1710), sv= Color(0xFF2D2217), onS= Color(0xFFF4E8D4), onSV= Color(0xFFB9A07F), outline= Color(0xFF4A3A2A), outlineV= Color(0xFF342818)) else Palette(primary= Color(0xFF8A4A10), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFFF3DDB8), opc= Color(0xFF2E1A06), bg= Color(0xFFF4EBD9), surface= Color(0xFFFAF4E7), sv= Color(0xFFEADDC3), onS= Color(0xFF2A1C10), onSV= Color(0xFF665139), outline= Color(0xFFCDB997), outlineV= Color(0xFFE0D3B7))
+    ColorTheme.IPOD -> if (dark) Palette(primary= Color(0xFF6AA2FF), onPrimary= Color(0xFF061B3F), pc= Color(0xFF1D3E78), opc= Color(0xFFD6E4FF), bg= Color(0xFF17191D), surface= Color(0xFF1F2227), sv= Color(0xFF2C3037), onS= Color(0xFFF1F3F6), onSV= Color(0xFFA6ACB8), outline= Color(0xFF454B56), outlineV= Color(0xFF30353D)) else Palette(primary= Color(0xFF2B66CF), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFFD8E5FB), opc= Color(0xFF0A2455), bg= Color(0xFFFFFFFF), surface= Color(0xFFF7F7F8), sv= Color(0xFFE4E6EA), onS= Color(0xFF111317), onSV= Color(0xFF555B66), outline= Color(0xFFBFC4CC), outlineV= Color(0xFFD9DCE1))
+    else -> null
+}
+
 private fun hsv(h: Float, s: Float, v: Float) = Color.hsv(((h % 360f) + 360f) % 360f, s, v)
 
 /**
@@ -228,6 +246,16 @@ private fun hsv(h: Float, s: Float, v: Float) = Color.hsv(((h % 360f) + 360f) % 
  */
 internal fun colorSchemeFor(theme: ColorTheme, dark: Boolean, customHue: Float): ColorScheme {
     val base = if (dark) DarkColors else LightColors
+    fixedPalette(theme, dark)?.let { p ->
+        return base.copy(
+            primary = p.primary, onPrimary = p.onPrimary,
+            primaryContainer = p.pc, onPrimaryContainer = p.opc,
+            background = p.bg, onBackground = p.onS,
+            surface = p.surface, onSurface = p.onS,
+            surfaceVariant = p.sv, onSurfaceVariant = p.onSV,
+            outline = p.outline, outlineVariant = p.outlineV,
+        )
+    }
     if (dark && theme == ColorTheme.AMOLED) {
         return base.copy(
             background = Color.Black,
@@ -265,6 +293,15 @@ internal fun colorSchemeFor(theme: ColorTheme, dark: Boolean, customHue: Float):
     }
 }
 
+/** The iPod look: small, nearly square corners everywhere, the way its list rows and buttons read. */
+val IpodShapes = Shapes(
+    extraSmall = RoundedCornerShape(2.dp),
+    small = RoundedCornerShape(4.dp),
+    medium = RoundedCornerShape(6.dp),
+    large = RoundedCornerShape(8.dp),
+    extraLarge = RoundedCornerShape(10.dp),
+)
+
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 @Composable
 fun BocchiTheme(
@@ -276,7 +313,7 @@ fun BocchiTheme(
 ) {
     MaterialTheme(
         colorScheme = remember(darkTheme, colorTheme, customHue) { colorSchemeFor(colorTheme, darkTheme, customHue) },
-        shapes = BocchiShapes,
+        shapes = if (colorTheme == ColorTheme.IPOD) IpodShapes else BocchiShapes,
         // One typography for every locale: Cairo for Arabic and Latin alike,
         // same sizes, weights and line heights. No branch on language.
         typography = when (font) {

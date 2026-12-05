@@ -3471,6 +3471,11 @@ private fun ColorTheme.labelRes(): Int = when (this) {
     ColorTheme.FOREST -> R.string.color_theme_forest
     ColorTheme.ROSE -> R.string.color_theme_rose
     ColorTheme.SUNSET -> R.string.color_theme_sunset
+    ColorTheme.SPOTIFY -> R.string.color_theme_spotify
+    ColorTheme.APPLE -> R.string.color_theme_apple
+    ColorTheme.YTMUSIC -> R.string.color_theme_ytmusic
+    ColorTheme.VINYL -> R.string.color_theme_vinyl
+    ColorTheme.IPOD -> R.string.color_theme_ipod
     ColorTheme.CUSTOM -> R.string.color_theme_custom
 }
 
@@ -3488,30 +3493,41 @@ private fun ColorThemePicker(title: String) {
         title = title,
         subtitle = stringResource(selected.labelRes()),
     )
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        ColorTheme.entries.forEach { theme ->
-            val label = stringResource(theme.labelRes())
-            val swatch = when (theme) {
-                ColorTheme.AMOLED -> Color.Black
-                ColorTheme.CUSTOM -> com.bocchi.player.ui.theme.colorSchemeFor(theme, true, hue).primary
-                else -> com.bocchi.player.ui.theme.colorSchemeFor(theme, true, hue).primary
+    ColorTheme.entries.chunked(6).forEach { rowThemes ->
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            rowThemes.forEach { theme ->
+                val label = stringResource(theme.labelRes())
+                val scheme = com.bocchi.player.ui.theme.colorSchemeFor(theme, true, hue)
+                // The accent in the middle of the theme's own dark background, so a
+                // look-alike reads as a palette and not as one more colour dot.
+                val ground = when (theme) {
+                    ColorTheme.AMOLED -> Color.Black
+                    ColorTheme.SPOTIFY, ColorTheme.APPLE, ColorTheme.YTMUSIC,
+                    ColorTheme.VINYL, ColorTheme.IPOD -> scheme.background
+                    else -> scheme.primary
+                }
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(ground)
+                        .border(
+                            width = if (theme == selected) 3.dp else 1.dp,
+                            color = if (theme == selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                            shape = CircleShape,
+                        )
+                        .semantics { contentDescription = label }
+                        .clickable { AppSettings.setColorTheme(theme) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (ground != scheme.primary) {
+                        Box(Modifier.size(16.dp).clip(CircleShape).background(scheme.primary))
+                    }
+                }
             }
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .background(swatch)
-                    .border(
-                        width = if (theme == selected) 3.dp else 1.dp,
-                        color = if (theme == selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
-                        shape = CircleShape,
-                    )
-                    .semantics { contentDescription = label }
-                    .clickable { AppSettings.setColorTheme(theme) },
-            )
         }
     }
     if (selected == ColorTheme.CUSTOM) {

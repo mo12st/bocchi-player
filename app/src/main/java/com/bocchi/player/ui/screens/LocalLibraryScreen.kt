@@ -145,6 +145,7 @@ fun LocalLibraryScreen(
         // slides away when the order is a date.
         val (indexLetters, indexStarts) = remember(sorted) { sorted.alphabetIndex() }
         val alphabetical = sort == LocalMusicSort.TITLE_ASC || sort == LocalMusicSort.TITLE_DESC
+        val stripShowing = alphabetical && indexLetters.size > 1
         // The shelves above the songs are one row each, so the songs start after them.
         val songOffset = extraShelves.size + if (sorted.isEmpty()) 1 else 0
         Box(
@@ -156,7 +157,13 @@ fun LocalLibraryScreen(
         // bottom clearance for the mini player and tab bar, so no gap is doubled.
         LazyColumn(
             state = listState,
-            contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp),
+            // While the letters are showing they take the strip's width off the
+            // end of every row, so the row's own three-dot button is never under
+            // the strip and cannot be tapped by accident.
+            contentPadding = PaddingValues(
+                end = if (stripShowing) 30.dp else 0.dp,
+                bottom = contentPadding.calculateBottomPadding() + 16.dp,
+            ),
         ) {
             // The collections first, in the same cards the account's library
             // uses, so this page reads as a library rather than a file dump:
@@ -190,11 +197,13 @@ fun LocalLibraryScreen(
             }
         }
         AlphabetStrip(
-            visible = alphabetical && indexLetters.size > 1,
+            visible = stripShowing,
+            // Kept a clear step in from the glass: flush against the edge the
+            // pill's own rounded ends were cut off by the screen.
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(
-                    end = 2.dp,
+                    end = 8.dp,
                     bottom = contentPadding.calculateBottomPadding() + 16.dp,
                 ),
             letters = indexLetters,

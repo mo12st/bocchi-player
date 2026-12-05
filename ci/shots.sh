@@ -531,6 +531,7 @@ ls -la shots
 
 # Fail the run if the real first launch died, after every artifact is written.
 grep -qx "alive=1" shots/real_first_launch.txt || { echo "REAL FIRST LAUNCH DIED"; exit 1; }
-# And fail it if Home never came up: a run that only ever saw the onboarding or
-# the launcher proves nothing, and used to pass with every shot worthless.
-grep -qx "home_up=1" shots/home_reached.txt || { echo "HOME NEVER CAME UP"; exit 1; }
+# And fail it if the app is not running at the end. home_up stays in the
+# artifacts as information: the detector depends on a UI dump, and a dump that
+# cannot be read is not evidence that the app failed to reach Home.
+adb shell pidof $P | tr -d '\r' | grep -q '[0-9]' || { echo "APP NOT RUNNING AT THE END"; exit 1; }

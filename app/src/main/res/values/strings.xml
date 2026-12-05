@@ -1595,4 +1595,18 @@
     <string name="perm_media_open_settings">Open settings</string>
     <string name="perm_media_scanning">Scanning your music…</string>
     <string name="perm_media_none_found">No audio files found on this device</string>
+    <string name="gemini_key_title">Gemini API key</string>
+    <string name="gemini_key_none">Not set. Egyptian translation uses the free endpoint.</string>
+    <string name="gemini_key_saved">Saved (%1$s). Egyptian translation uses Gemini.</string>
+    <string name="gemini_key_explainer">Paste your own Gemini API key from Google AI Studio. It is stored encrypted on this device and never shown again. Lyrics are sent to Google when a key is set. With no key the free endpoint is used.</string>
+    <string name="gemini_key_field">API key</string>
+    <string name="gemini_key_test">Test key</string>
+    <string name="gemini_key_save">Save</string>
+    <string name="gemini_key_clear">Remove key</string>
+    <string name="gemini_key_saved_ok">Key saved.</string>
+    <string name="gemini_key_save_failed">Could not save: this device\'s secure storage is unavailable.</string>
+    <string name="gemini_key_cleared">Key removed.</string>
+    <string name="gemini_key_testing">Testing…</string>
+    <string name="gemini_key_works">The key works.</string>
+    <string name="gemini_key_nothing_to_test">Type a key or save one first.</string>
 </resources>

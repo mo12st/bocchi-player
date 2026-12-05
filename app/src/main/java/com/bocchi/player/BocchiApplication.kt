@@ -136,6 +136,8 @@ class BocchiApplication : Application(), SingletonImageLoader.Factory, Configura
         migrateScriptOnlyAppLocale()
         LyricsTranslation.cacheDir = cacheDir
         LyricsTranslation.persistentDir = filesDir
+        com.bocchi.player.auth.GeminiKeyStore.init(this)
+        LyricsTranslation.geminiKey = { com.bocchi.player.auth.GeminiKeyStore.get() }
         // PlaybackService shares this process, so seeding the cookie here means
         // stream resolution is authenticated from the first play onwards.
         authStore = AuthStore(this)

@@ -177,6 +177,7 @@ import com.bocchi.player.data.stats.Backup
 import com.bocchi.player.playback.AudioCache
 import com.bocchi.player.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
+import com.bocchi.player.data.lyrics.LyricsTranslation
 import kotlin.math.roundToInt
 import java.util.Locale
 
@@ -1489,6 +1490,10 @@ fun SettingsScreen(
                         trailing = { Chevron() },
                         onClick = onTranslationLanguage,
                     )
+                }
+                val geminiKeyTitle = stringResource(R.string.gemini_key_title)
+                row(geminiKeyTitle, "gemini", "api key", "egyptian", "masri", "translate") {
+                    GeminiKeyRow(title = geminiKeyTitle)
                 }
             }
         }
@@ -3323,4 +3328,110 @@ private fun soundPresetLabel(preset: Int): String = when (preset) {
     SoundPresets.NIGHT -> stringResource(R.string.sound_preset_night)
     SoundPresets.KARAOKE -> stringResource(R.string.sound_preset_karaoke)
     else -> stringResource(R.string.sound_preset_off)
+}
+
+
+/**
+ * The pasted Gemini API key for the Egyptian lyric translation.
+ *
+ * Saved straight into [GeminiKeyStore] (encrypted, no plaintext fallback) and
+ * never read back into a text field: after saving, the row and the dialog show
+ * only the last four characters. "Test key" makes one real call and shows the
+ * exact error the service returned. With no key the free endpoint is used.
+ */
+@Composable
+private fun GeminiKeyRow(title: String) {
+    var open by remember { mutableStateOf(false) }
+    var hint by remember { mutableStateOf(com.bocchi.player.auth.GeminiKeyStore.hint()) }
+    SettingsRow(
+        icon = SfIcons.Translate,
+        title = title,
+        subtitle = hint?.let { stringResource(R.string.gemini_key_saved, it) }
+            ?: stringResource(R.string.gemini_key_none),
+        trailing = { Chevron() },
+        onClick = { open = true },
+    )
+    if (!open) return
+    var input by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val savedMsg = stringResource(R.string.gemini_key_saved_ok)
+    val failedMsg = stringResource(R.string.gemini_key_save_failed)
+    val clearedMsg = stringResource(R.string.gemini_key_cleared)
+    val testingMsg = stringResource(R.string.gemini_key_testing)
+    val workedMsg = stringResource(R.string.gemini_key_works)
+    val noKeyMsg = stringResource(R.string.gemini_key_nothing_to_test)
+    AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(title) },
+        text = {
+            androidx.compose.foundation.layout.Column {
+                Text(stringResource(R.string.gemini_key_explainer), style = MaterialTheme.typography.bodyMedium)
+                androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    singleLine = true,
+                    label = { Text(hint ?: stringResource(R.string.gemini_key_field)) },
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
+                    ),
+                )
+                if (status.isNotEmpty()) {
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+                    Text(status, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            Row {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        // Tests what was typed, or the saved key when nothing is typed.
+                        val key = input.trim().ifEmpty { com.bocchi.player.auth.GeminiKeyStore.get().orEmpty() }
+                        if (key.isEmpty()) {
+                            status = noKeyMsg
+                        } else {
+                            busy = true
+                            status = testingMsg
+                            scope.launch {
+                                val result = LyricsTranslation.testGeminiKey(key)
+                                status = if (result == "OK") workedMsg else result
+                                busy = false
+                            }
+                        }
+                    },
+                ) { Text(stringResource(R.string.gemini_key_test)) }
+                TextButton(
+                    enabled = !busy && input.isNotBlank(),
+                    onClick = {
+                        if (com.bocchi.player.auth.GeminiKeyStore.save(input)) {
+                            input = ""
+                            hint = com.bocchi.player.auth.GeminiKeyStore.hint()
+                            status = savedMsg
+                        } else {
+                            status = failedMsg
+                        }
+                    },
+                ) { Text(stringResource(R.string.gemini_key_save)) }
+            }
+        },
+        dismissButton = {
+            Row {
+                if (hint != null) {
+                    TextButton(
+                        onClick = {
+                            com.bocchi.player.auth.GeminiKeyStore.clear()
+                            hint = null
+                            status = clearedMsg
+                        },
+                    ) { Text(stringResource(R.string.gemini_key_clear)) }
+                }
+                TextButton(onClick = { open = false }) { Text(stringResource(R.string.close)) }
+            }
+        },
+    )
 }

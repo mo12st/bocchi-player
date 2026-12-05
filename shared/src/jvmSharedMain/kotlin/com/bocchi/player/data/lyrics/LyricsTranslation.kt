@@ -298,7 +298,7 @@ object LyricsTranslation {
         slots: List<TextSlot>,
     ): Result {
         if (mostlyArabic(slots)) return Result.SameLanguage("ar")
-        val key = cacheKey(trackId, "masri-llm-v1", slots)
+        val key = cacheKey(trackId, if (geminiKey()?.isNotBlank() == true) "masri-gemini-v1" else "masri-llm-v1", slots)
         readMasri(key)?.takeIf { it.size == slots.size }?.let { texts ->
             return Result.Translated(rebuild(lines, slots, texts), "und", fromCache = true)
         }
@@ -329,6 +329,9 @@ object LyricsTranslation {
 
     /** One request for these lines, retried once after a refusal or the rate limit. */
     private suspend fun askMasri(texts: List<String>): List<String>? {
+        // With the user's own key the model is Gemini; if it fails (bad key, quota),
+        // the free endpoint answers instead rather than the song staying untranslated.
+        askGemini(texts)?.let { return it }
         repeat(2) {
             when (val reply = masriRequest(texts)) {
                 is MasriReply.Lines -> return reply.lines
@@ -345,13 +348,18 @@ object LyricsTranslation {
         data object Failed : MasriReply
     }
 
-    private suspend fun masriRequest(texts: List<String>): MasriReply = masriGate.withLock {
-        // The queue: a second song waits here, rather than erroring, until the
-        // service's 45 s window has passed since the last request.
-        val wait = masriLastRequestAt + MASRI_SPACING_MS - System.currentTimeMillis()
-        if (wait > 0) kotlinx.coroutines.delay(wait)
-        masriLastRequestAt = System.currentTimeMillis()
-        val prompt = buildString {
+    /**
+     * The user's own Gemini key, read when a request is made and never kept
+     * here. Null or blank means the free endpoint. Set by the app from its
+     * encrypted store; this module neither stores nor logs it.
+     */
+    @Volatile
+    var geminiKey: () -> String? = { null }
+
+    private const val GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent"
+
+    private fun masriPrompt(texts: List<String>): String {
+        return buildString {
             append("Translate these ").append(texts.size).append(" numbered lines of text into Egyptian Arabic dialect (Masri, Arabic script). ")
             append("Reply with ONLY a JSON array of exactly ").append(texts.size).append(" strings, in order, no other text. ")
             append("Each string is a faithful natural Egyptian rendering of its line. ")
@@ -359,6 +367,101 @@ object LyricsTranslation {
             append("Literal lines get no brackets.\n\n")
             texts.forEachIndexed { i, t -> append(i + 1).append(". ").append(t).append('\n') }
         }
+    }
+
+    private fun geminiBody(prompt: String): String = kotlinx.serialization.json.buildJsonObject {
+        put(
+            "contents",
+            kotlinx.serialization.json.buildJsonArray {
+                add(
+                    kotlinx.serialization.json.buildJsonObject {
+                        put(
+                            "parts",
+                            kotlinx.serialization.json.buildJsonArray {
+                                add(
+                                    kotlinx.serialization.json.buildJsonObject {
+                                        put("text", kotlinx.serialization.json.JsonPrimitive(prompt))
+                                    },
+                                )
+                            },
+                        )
+                    },
+                )
+            },
+        )
+        put(
+            "generationConfig",
+            kotlinx.serialization.json.buildJsonObject {
+                put("responseMimeType", kotlinx.serialization.json.JsonPrimitive("application/json"))
+            },
+        )
+    }.toString()
+
+    /** One call to Gemini with [key]: the reply text, or the exact error, never the key. */
+    private suspend fun geminiCall(key: String, prompt: String): Pair<String?, String> = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url(GEMINI_ENDPOINT)
+            .header("x-goog-api-key", key)
+            .post(okhttp3.RequestBody.create("application/json".toMediaTypeOrNull(), geminiBody(prompt)))
+            .build()
+        try {
+            masriClient.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                val root = runCatching { json.parseToJsonElement(text) as? kotlinx.serialization.json.JsonObject }.getOrNull()
+                if (!response.isSuccessful) {
+                    val message = (root?.get("error") as? kotlinx.serialization.json.JsonObject)
+                        ?.get("message")?.jsonPrimitive?.contentOrNull.orEmpty()
+                    return@use null to "HTTP ${response.code}: ${message.ifBlank { response.message }}".replace(key, "***")
+                }
+                val reply = root?.get("candidates")?.jsonArray?.firstOrNull()
+                    ?.let { it as? kotlinx.serialization.json.JsonObject }
+                    ?.get("content")?.let { it as? kotlinx.serialization.json.JsonObject }
+                    ?.get("parts")?.jsonArray?.firstOrNull()
+                    ?.let { it as? kotlinx.serialization.json.JsonObject }
+                    ?.get("text")?.jsonPrimitive?.contentOrNull
+                if (reply.isNullOrBlank()) null to "HTTP ${response.code}: the reply had no text" else reply to ""
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null to "${e.javaClass.simpleName}: ${(e.message ?: "").replace(key, "***")}"
+        }
+    }
+
+    /** The Settings "test key" action: one real translation call, "OK" or the exact error. */
+    suspend fun testGeminiKey(key: String): String {
+        val (reply, error) = geminiCall(key.trim(), masriPrompt(listOf("My heart is a house of cards")))
+        return if (reply != null) "OK" else error
+    }
+
+    private fun parseMasriArray(content: String, expected: Int): List<String>? {
+        val start = content.indexOf('[')
+        val end = content.lastIndexOf(']')
+        if (start < 0 || end <= start) return null
+        val parsed = runCatching {
+            json.parseToJsonElement(content.substring(start, end + 1)).jsonArray.map { it.jsonPrimitive.content.trim() }
+        }.getOrNull() ?: return null
+        return parsed.takeIf { it.size == expected && it.none(String::isBlank) }
+    }
+
+    private suspend fun askGemini(texts: List<String>): List<String>? {
+        val key = geminiKey()?.trim().orEmpty()
+        if (key.isEmpty()) return null
+        repeat(2) {
+            val (reply, _) = geminiCall(key, masriPrompt(texts))
+            if (reply == null) return null
+            parseMasriArray(reply, texts.size)?.let { return it }
+        }
+        return null
+    }
+
+    private suspend fun masriRequest(texts: List<String>): MasriReply = masriGate.withLock {
+        // The queue: a second song waits here, rather than erroring, until the
+        // service's 45 s window has passed since the last request.
+        val wait = masriLastRequestAt + MASRI_SPACING_MS - System.currentTimeMillis()
+        if (wait > 0) kotlinx.coroutines.delay(wait)
+        masriLastRequestAt = System.currentTimeMillis()
+        val prompt = masriPrompt(texts)
         val body = kotlinx.serialization.json.buildJsonObject {
             put("model", kotlinx.serialization.json.JsonPrimitive(MASRI_MODEL))
             put(

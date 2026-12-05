@@ -1622,4 +1622,18 @@
     <string name="perm_media_open_settings">افتح الإعدادات</string>
     <string name="perm_media_scanning">بندوّر على موسيقتك…</string>
     <string name="perm_media_none_found">مفيش ملفات صوت على الجهاز ده</string>
+    <string name="gemini_key_title">مفتاح Gemini API</string>
+    <string name="gemini_key_none">مش متحدد. الترجمة المصرية بتستخدم الخدمة المجانية.</string>
+    <string name="gemini_key_saved">متحفظ (%1$s). الترجمة المصرية بتستخدم Gemini.</string>
+    <string name="gemini_key_explainer">الصق مفتاح Gemini API بتاعك من Google AI Studio. بيتخزن مشفّر على الجهاز ومش بيتعرض تاني. الكلمات بتتبعت لجوجل لما يكون فيه مفتاح. من غير مفتاح بتشتغل الخدمة المجانية.</string>
+    <string name="gemini_key_field">المفتاح</string>
+    <string name="gemini_key_test">جرّب المفتاح</string>
+    <string name="gemini_key_save">احفظ</string>
+    <string name="gemini_key_clear">امسح المفتاح</string>
+    <string name="gemini_key_saved_ok">المفتاح اتحفظ.</string>
+    <string name="gemini_key_save_failed">مقدرتش أحفظه: التخزين الآمن في الجهاز مش شغال.</string>
+    <string name="gemini_key_cleared">المفتاح اتمسح.</string>
+    <string name="gemini_key_testing">بجرّب…</string>
+    <string name="gemini_key_works">المفتاح شغال.</string>
+    <string name="gemini_key_nothing_to_test">اكتب مفتاح أو احفظ واحد الأول.</string>
 </resources>

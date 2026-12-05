@@ -795,7 +795,7 @@ internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() 
                     text = displaySubtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

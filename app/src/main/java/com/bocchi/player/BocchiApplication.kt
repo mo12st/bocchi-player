@@ -74,6 +74,9 @@ class BocchiApplication : Application(), SingletonImageLoader.Factory, Configura
         super.onCreate()
         if (android.os.Build.VERSION.SDK_INT >= 28 && getProcessName().endsWith(":crash")) return
         Crumb.mark("Application.onCreate begin")
+        // The 8D engine convolves measured head responses; the audio thread has
+        // no Context, so the assets are handed over once, here.
+        com.bocchi.player.playback.audio.HrtfBank.warm(assets)
         installPlaybackLabelResolver()
         registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) { Crumb.mark("activity ${a.javaClass.simpleName} Created" + (if (a.isFinishing) " (finishing)" else "")) }

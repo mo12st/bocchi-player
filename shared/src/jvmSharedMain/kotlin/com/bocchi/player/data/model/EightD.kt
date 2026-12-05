@@ -1,7 +1,7 @@
 package com.bocchi.player.data.model
 
 /**
- * 8D audio's five modes, and off.
+ * 8D audio's modes, and off.
  *
  * The numbers are what `AppSettings.eightDMode` stores and what the audio
  * engine switches on, so they are stable: adding a mode appends to this list.
@@ -25,7 +25,16 @@ object EightD {
     /** Full surround: bass centred, mids and highs circling opposite ways. */
     const val SURROUND = 4
 
-    const val COUNT = 5
+    /** Front, up over the head, behind, and back underneath. */
+    const val ARC = 5
+
+    /** A figure eight through the front and the back of the head. */
+    const val FIGURE_EIGHT = 6
+
+    /** A slow, uneven wander, the way someone moves about a room. */
+    const val DRIFT = 7
+
+    const val COUNT = 8
 
     fun isMode(value: Int): Boolean = value in 0 until COUNT
 }

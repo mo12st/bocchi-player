@@ -7,6 +7,8 @@ import androidx.media3.common.util.UnstableApi
 import com.bocchi.player.data.model.EightD
 import com.bocchi.player.playback.audio.AudioBlock
 import com.bocchi.player.playback.audio.FloatAudioProcessor
+import com.bocchi.player.playback.audio.HrtfBank
+import com.bocchi.player.playback.audio.HrtfEngine
 import com.bocchi.player.playback.audio.PcmBoundary
 import java.nio.ByteOrder
 import kotlin.math.abs
@@ -44,6 +46,7 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
             // A new mode starts from silence: carrying the last mode's reverb
             // tails and delay lines into it would sound like a glitch.
             engine = null
+            hrtf = null
         }
 
     /** Whether either shape of this processor is doing anything to the block. */
@@ -52,6 +55,10 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
 
     private var engine: EightDEngine? = null
     private var engineMode: Int = EightD.OFF
+
+    /** The convolution engine, when the measured responses are available. */
+    private var hrtf: HrtfEngine? = null
+    private var hrtfMode: Int = EightD.OFF
     private var eightDScratch: AudioBlock? = null
 
     /** How much wider the stereo image gets. 1.0 = untouched. */
@@ -83,6 +90,9 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
         this.sampleRate = sampleRate
         this.channelCount = channelCount
         limiter.configure(sampleRate)
+        // Load and resample the head responses here, off the audio thread, so
+        // the first 8D block does not pay for it mid-song.
+        if (channelCount == 2 && sampleRate > 0) HrtfBank.at(sampleRate)
         if (channelCount != 2 || sampleRate <= 0) {
             delayLeft = FloatArray(0)
             delayRight = FloatArray(0)
@@ -110,6 +120,20 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
         if (block.channelCount != 2) return // Both shapes need a left and a right
         val eightD = eightDMode
         if (EightD.isMode(eightD)) {
+            // Measured head responses first: they are what puts the source in a
+            // room instead of panning it between the ears.
+            val bank = HrtfBank.at(sampleRate)
+            if (bank != null) {
+                if (hrtf == null || hrtfMode != eightD) {
+                    hrtf = HrtfEngine(bank, eightD, sampleRate)
+                    hrtfMode = eightD
+                    engine = null
+                }
+                hrtf?.process(block)
+                return
+            }
+            // Nothing measured to convolve with: the panning engine still runs,
+            // so a build without the responses still has 8D.
             if (engine == null || engineMode != eightD) {
                 engine = EightDEngine(sampleRate, eightD)
                 engineMode = eightD
@@ -189,6 +213,7 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
 
     override fun onFlush() {
         engine?.reset()
+        hrtf?.reset()
         delayLeft.fill(0f)
         delayRight.fill(0f)
         delayIndex = 0
@@ -200,6 +225,8 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
     override fun onReset() {
         engine = null
         engineMode = EightD.OFF
+        hrtf = null
+        hrtfMode = EightD.OFF
         delayLeft = FloatArray(0)
         delayRight = FloatArray(0)
         delayIndex = 0

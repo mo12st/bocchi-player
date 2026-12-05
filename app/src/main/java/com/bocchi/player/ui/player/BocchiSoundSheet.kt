@@ -189,6 +189,9 @@ private fun eightDModeLabel(mode: Int): String = when (mode) {
     EightD.BEHIND -> stringResource(R.string.eight_d_behind)
     EightD.EAR -> stringResource(R.string.eight_d_ear)
     EightD.SURROUND -> stringResource(R.string.eight_d_surround)
+    EightD.ARC -> stringResource(R.string.eight_d_arc)
+    EightD.FIGURE_EIGHT -> stringResource(R.string.eight_d_figure_eight)
+    EightD.DRIFT -> stringResource(R.string.eight_d_drift)
     else -> stringResource(R.string.sound_preset_off)
 }
 

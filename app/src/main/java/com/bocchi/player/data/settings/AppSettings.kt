@@ -142,7 +142,7 @@ enum class ThemeMode(val label: String) {
  * radii only, no logos); [CUSTOM] takes its accent
  * from [AppSettings.customHue].
  */
-enum class ColorTheme { BOCCHI, AMOLED, OCEAN, FOREST, ROSE, SUNSET, SPOTIFY, APPLE, YTMUSIC, VINYL, IPOD, CUSTOM }
+enum class ColorTheme { BOCCHI, CLASSIC, AMOLED, OCEAN, FOREST, ROSE, SUNSET, SPOTIFY, APPLE, YTMUSIC, VINYL, IPOD, CUSTOM }
 
 /**
  * How the app's SF Pro Display is set. [DEFAULT] draws each weight one cut

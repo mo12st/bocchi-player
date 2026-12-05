@@ -33,51 +33,61 @@ import com.bocchi.player.data.settings.AppFont
 val AccentRed = Color(0xFF5B5BD6)
 
 /*
- * Bocchi's own palette. Charcoal, not black: black is Bocchi's, and a lifted
- * base lets a card sit on the page as a surface rather than as a hole. Indigo
- * is the accent, a warm amber the one secondary, and every grey between them
- * leans blue so the two belong to the same room.
+ * The identity palette. Midnight Ink is the page, not black: a lifted base lets
+ * a card sit on it as a surface rather than as a hole. Coral is the one action
+ * colour, violet and cyan are the playground accents, and the solar yellow is
+ * kept for highlights. The old indigo and charcoal are still here, unchanged,
+ * as the Classic theme: see [fixedPalette].
  */
-val BocchiCharcoal = Color(0xFF0E1015)
-val BocchiCharcoalRaised = Color(0xFF161922)
-val BocchiCharcoalCard = Color(0xFF1E222C)
-val BocchiIndigo = Color(0xFF7B6CFF)
-val BocchiIndigoDeep = Color(0xFF4B3FD0)
-val BocchiAmber = Color(0xFFE8A33D)
-val BocchiMuted = Color(0xFF9AA1B2)
+val IdentityInk = Color(0xFF171522)
+val IdentitySurface = Color(0xFF201D2E)
+val IdentityCard = Color(0xFF241F33)
+val IdentityLine = Color(0xFF2C2840)
+val IdentityLineSoft = Color(0xFF221E30)
+val IdentityCoral = Color(0xFFFF5B76)
+val IdentityCoralDeep = Color(0xFFC42F4A)
+val IdentityViolet = Color(0xFFA78BFA)
+val IdentityCyan = Color(0xFF45D6C5)
+val IdentitySolar = Color(0xFFF6C76B)
+val IdentityCloud = Color(0xFFF3F0F7)
+val IdentityMuted = Color(0xFF9A93B0)
 
 private val DarkColors = darkColorScheme(
-    primary = BocchiIndigo,
-    onPrimary = Color(0xFF0B0A1F),
-    primaryContainer = Color(0xFF241F52),
-    onPrimaryContainer = Color(0xFFD9D3FF),
-    secondary = BocchiAmber,
-    onSecondary = Color(0xFF221503),
-    background = BocchiCharcoal,
-    onBackground = Color(0xFFF2F3F7),
-    surface = BocchiCharcoalRaised,
-    onSurface = Color(0xFFF2F3F7),
-    surfaceVariant = BocchiCharcoalCard,
-    onSurfaceVariant = BocchiMuted,
-    outline = Color(0xFF313746),
-    outlineVariant = Color(0xFF232833),
+    primary = IdentityCoral,
+    onPrimary = Color(0xFF1A1017),
+    primaryContainer = Color(0xFF4A1F2E),
+    onPrimaryContainer = Color(0xFFFFD9DF),
+    secondary = IdentityViolet,
+    onSecondary = Color(0xFF17102B),
+    tertiary = IdentityCyan,
+    onTertiary = Color(0xFF06201D),
+    background = IdentityInk,
+    onBackground = IdentityCloud,
+    surface = IdentitySurface,
+    onSurface = IdentityCloud,
+    surfaceVariant = IdentityCard,
+    onSurfaceVariant = IdentityMuted,
+    outline = IdentityLine,
+    outlineVariant = IdentityLineSoft,
 )
 
 private val LightColors = lightColorScheme(
-    primary = BocchiIndigoDeep,
+    primary = IdentityCoralDeep,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE4E1FF),
-    onPrimaryContainer = Color(0xFF160F4D),
-    secondary = Color(0xFFB4690E),
+    primaryContainer = Color(0xFFFFDDE3),
+    onPrimaryContainer = Color(0xFF3A0A15),
+    secondary = Color(0xFF6B4FD0),
     onSecondary = Color.White,
-    background = Color(0xFFF7F7FB),
-    onBackground = Color(0xFF12141A),
+    tertiary = Color(0xFF10736A),
+    onTertiary = Color.White,
+    background = Color(0xFFF7F5FA),
+    onBackground = Color(0xFF171522),
     surface = Color.White,
-    onSurface = Color(0xFF12141A),
-    surfaceVariant = Color(0xFFEFEFF6),
-    onSurfaceVariant = Color(0xFF5B6070),
-    outline = Color(0xFFDCDEE8),
-    outlineVariant = Color(0xFFE9EAF1),
+    onSurface = Color(0xFF171522),
+    surfaceVariant = Color(0xFFEFEBF5),
+    onSurfaceVariant = Color(0xFF5A5468),
+    outline = Color(0xFFDCD6E6),
+    outlineVariant = Color(0xFFEAE6F2),
 )
 
 /**
@@ -199,7 +209,7 @@ val BocchiShapes = Shapes(
 
 /** Hue in degrees for each named colour theme; Bocchi and AMOLED keep the indigo palette. */
 internal fun ColorTheme.hue(custom: Float): Float? = when (this) {
-    ColorTheme.BOCCHI, ColorTheme.AMOLED, ColorTheme.SPOTIFY, ColorTheme.APPLE,
+    ColorTheme.BOCCHI, ColorTheme.CLASSIC, ColorTheme.AMOLED, ColorTheme.SPOTIFY, ColorTheme.APPLE,
     ColorTheme.YTMUSIC, ColorTheme.VINYL, ColorTheme.IPOD -> null
     ColorTheme.OCEAN -> 192f
     ColorTheme.FOREST -> 140f
@@ -224,10 +234,16 @@ internal class Palette(
     val primary: Color, val onPrimary: Color, val pc: Color, val opc: Color,
     val bg: Color, val surface: Color, val sv: Color, val onS: Color, val onSV: Color,
     val outline: Color, val outlineV: Color,
+    // Only the themes that predate the identity palette pin a secondary; the
+    // rest take the base scheme's, which is the identity's violet.
+    val secondary: Color? = null, val onSecondary: Color? = null,
 )
 
 @Suppress("LongLine")
 private fun fixedPalette(theme: ColorTheme, dark: Boolean): Palette? = when (theme) {
+    // Classic Bocchi: the indigo and charcoal the app shipped with before the
+    // identity change, kept whole so the old look stays one tap away.
+    ColorTheme.CLASSIC -> if (dark) Palette(primary= Color(0xFF7B6CFF), onPrimary= Color(0xFF0B0A1F), pc= Color(0xFF241F52), opc= Color(0xFFD9D3FF), bg= Color(0xFF0E1015), surface= Color(0xFF161922), sv= Color(0xFF1E222C), onS= Color(0xFFF2F3F7), onSV= Color(0xFF9AA1B2), outline= Color(0xFF313746), outlineV= Color(0xFF232833), secondary= Color(0xFFE8A33D), onSecondary= Color(0xFF221503)) else Palette(primary= Color(0xFF4B3FD0), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFFE4E1FF), opc= Color(0xFF160F4D), bg= Color(0xFFF7F7FB), surface= Color(0xFFFFFFFF), sv= Color(0xFFEFEFF6), onS= Color(0xFF12141A), onSV= Color(0xFF5B6070), outline= Color(0xFFDCDEE8), outlineV= Color(0xFFE9EAF1), secondary= Color(0xFFB4690E), onSecondary= Color(0xFFFFFFFF))
     ColorTheme.SPOTIFY -> if (dark) Palette(primary= Color(0xFF1ED760), onPrimary= Color(0xFF04140A), pc= Color(0xFF124D28), opc= Color(0xFFBDF7CF), bg= Color(0xFF121212), surface= Color(0xFF181818), sv= Color(0xFF252525), onS= Color(0xFFFFFFFF), onSV= Color(0xFFB3B3B3), outline= Color(0xFF3E3E3E), outlineV= Color(0xFF2A2A2A)) else Palette(primary= Color(0xFF12803B), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFFD3F5DF), opc= Color(0xFF06361A), bg= Color(0xFFFFFFFF), surface= Color(0xFFFFFFFF), sv= Color(0xFFF1F1F1), onS= Color(0xFF121212), onSV= Color(0xFF595959), outline= Color(0xFFD6D6D6), outlineV= Color(0xFFE8E8E8))
     ColorTheme.APPLE -> if (dark) Palette(primary= Color(0xFFFF5C70), onPrimary= Color(0xFF2B0007), pc= Color(0xFF5E0F1C), opc= Color(0xFFFFD9DE), bg= Color(0xFF000000), surface= Color(0xFF1C1C1E), sv= Color(0xFF2C2C2E), onS= Color(0xFFFFFFFF), onSV= Color(0xFFA1A1A6), outline= Color(0xFF3A3A3C), outlineV= Color(0xFF2C2C2E)) else Palette(primary= Color(0xFFD1213B), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFFFFE0E4), opc= Color(0xFF5C0612), bg= Color(0xFFFFFFFF), surface= Color(0xFFFFFFFF), sv= Color(0xFFF2F2F7), onS= Color(0xFF1C1C1E), onSV= Color(0xFF636366), outline= Color(0xFFD1D1D6), outlineV= Color(0xFFE5E5EA))
     ColorTheme.YTMUSIC -> if (dark) Palette(primary= Color(0xFFFF4D4D), onPrimary= Color(0xFF2A0505), pc= Color(0xFF5A1414), opc= Color(0xFFFFDAD6), bg= Color(0xFF030303), surface= Color(0xFF0F0F0F), sv= Color(0xFF212121), onS= Color(0xFFFFFFFF), onSV= Color(0xFFAAAAAA), outline= Color(0xFF3D3D3D), outlineV= Color(0xFF282828)) else Palette(primary= Color(0xFFCC0000), onPrimary= Color(0xFFFFFFFF), pc= Color(0xFFFFDAD6), opc= Color(0xFF410002), bg= Color(0xFFFFFFFF), surface= Color(0xFFFFFFFF), sv= Color(0xFFF2F2F2), onS= Color(0xFF0F0F0F), onSV= Color(0xFF606060), outline= Color(0xFFD3D3D3), outlineV= Color(0xFFE5E5E5))
@@ -249,6 +265,8 @@ internal fun colorSchemeFor(theme: ColorTheme, dark: Boolean, customHue: Float):
     fixedPalette(theme, dark)?.let { p ->
         return base.copy(
             primary = p.primary, onPrimary = p.onPrimary,
+            secondary = p.secondary ?: base.secondary,
+            onSecondary = p.onSecondary ?: base.onSecondary,
             primaryContainer = p.pc, onPrimaryContainer = p.opc,
             background = p.bg, onBackground = p.onS,
             surface = p.surface, onSurface = p.onS,

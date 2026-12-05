@@ -1611,6 +1611,7 @@
     <string name="gemini_key_nothing_to_test">Type a key or save one first.</string>
     <string name="color_theme">Color theme</string>
     <string name="color_theme_bocchi">Bocchi</string>
+    <string name="color_theme_classic">Classic Bocchi</string>
     <string name="color_theme_amoled">AMOLED black</string>
     <string name="color_theme_ocean">Ocean</string>
     <string name="color_theme_forest">Forest</string>

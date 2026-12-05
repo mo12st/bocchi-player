@@ -1638,6 +1638,7 @@
     <string name="gemini_key_nothing_to_test">اكتب مفتاح أو احفظ واحد الأول.</string>
     <string name="color_theme">لون التطبيق</string>
     <string name="color_theme_bocchi">بوتشي</string>
+    <string name="color_theme_classic">بوتشي الكلاسيكي</string>
     <string name="color_theme_amoled">أسود AMOLED</string>
     <string name="color_theme_ocean">محيط</string>
     <string name="color_theme_forest">غابة</string>

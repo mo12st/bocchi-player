@@ -3475,6 +3475,7 @@ private fun GeminiKeyRow(title: String) {
 
 private fun ColorTheme.labelRes(): Int = when (this) {
     ColorTheme.BOCCHI -> R.string.color_theme_bocchi
+    ColorTheme.CLASSIC -> R.string.color_theme_classic
     ColorTheme.AMOLED -> R.string.color_theme_amoled
     ColorTheme.OCEAN -> R.string.color_theme_ocean
     ColorTheme.FOREST -> R.string.color_theme_forest

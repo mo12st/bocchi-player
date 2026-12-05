@@ -7,7 +7,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -185,7 +188,7 @@ fun LocalLibraryScreen(
                     // is never underneath the strip. The shelves above keep the
                     // full width: padding the whole list cut their cards short
                     // of the screen edge instead of letting them peek off it.
-                    Box(Modifier.padding(end = if (stripShowing) 30.dp else 0.dp)) {
+                    Box(Modifier.absolutePadding(right = if (stripShowing) 30.dp else 0.dp)) {
                         SongRow(
                             song = song,
                             onClick = { onSongClick(sorted, index) },
@@ -203,9 +206,17 @@ fun LocalLibraryScreen(
             // Kept a clear step in from the glass: flush against the edge the
             // pill's own rounded ends were cut off by the screen.
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(
-                    end = 8.dp,
+                // Pinned to the physical right in Arabic too, by instruction:
+                // Start is the right edge in RTL, End the left.
+                .align(
+                    if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
+                        Alignment.BottomStart
+                    } else {
+                        Alignment.BottomEnd
+                    },
+                )
+                .absolutePadding(
+                    right = 8.dp,
                     bottom = contentPadding.calculateBottomPadding() + 16.dp,
                 ),
             letters = indexLetters,

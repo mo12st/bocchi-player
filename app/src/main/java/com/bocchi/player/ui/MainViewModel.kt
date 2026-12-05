@@ -2730,6 +2730,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         searchSubmitted = false
         // The Library source answers from the device on every keystroke (see
         // [libraryResults]); YouTube's completions have nothing to add to it.
+        // Spotify answers as the text settles too: it used to wait for the search
+        // key, and a page that says "type a name" under a typed name read as a
+        // search that returns nothing.
+        if (_searchSource.value == SearchSource.SPOTIFY) {
+            runSpotifySearch(newValue.trim(), debounceMs = 600L)
+            return
+        }
         if (_searchSource.value != SearchSource.YOUTUBE) return
         // While typing, surface text completions — the pipeline already feeds
         // them through [suggestRequests] and publishes results via typeahead.
@@ -2763,13 +2770,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * A page with nothing on it has to say why, so signed out and refused are
      * errors with their own words rather than an empty list.
      */
-    private fun runSpotifySearch(q: String) {
+    private fun runSpotifySearch(q: String, debounceMs: Long = 0L) {
         spotifySearchJob?.cancel()
         spotifySearchJob = viewModelScope.launch {
+            if (debounceMs > 0) kotlinx.coroutines.delay(debounceMs)
             _spotifyHits.value = UiState.Loading
+            // Signed out only when there is no Spotify session at all. A session
+            // whose token could not be minted is Spotify not answering, which the
+            // listener can retry, not a reason to ask them to sign in again.
+            if (AppSettings.spotifySpdcToken.value.isBlank()) {
+                _spotifyHits.value = UiState.Error(text(R.string.search_spotify_signed_out))
+                return@launch
+            }
             val tokens = runCatching { SpotifyLibrary.auth?.tokens() }.getOrNull()
             if (tokens == null) {
-                _spotifyHits.value = UiState.Error(text(R.string.search_spotify_signed_out))
+                _spotifyHits.value = UiState.Error(text(R.string.search_spotify_unreachable))
                 return@launch
             }
             // One more try after a failure, with a fresh token: an expired or

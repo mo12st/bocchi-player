@@ -2,7 +2,10 @@ package com.bocchi.player.ui.theme
 
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.remember
+import com.bocchi.player.data.settings.ColorTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Shapes
@@ -12,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.compose.ui.text.TextStyle
@@ -193,15 +197,85 @@ val BocchiShapes = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
+/** Hue in degrees for each named colour theme; Bocchi and AMOLED keep the indigo palette. */
+internal fun ColorTheme.hue(custom: Float): Float? = when (this) {
+    ColorTheme.BOCCHI, ColorTheme.AMOLED -> null
+    ColorTheme.OCEAN -> 192f
+    ColorTheme.FOREST -> 140f
+    ColorTheme.ROSE -> 338f
+    ColorTheme.SUNSET -> 24f
+    ColorTheme.CUSTOM -> custom
+}
+
+/** A light-mode accent for [h], darkened step by step until white text on it has contrast 4.8 or better. */
+private fun lightAccent(h: Float): Color {
+    var v = 0.55f
+    while (v > 0.2f) {
+        val c = hsv(h, 0.85f, v)
+        if (1.05f / (c.luminance() + 0.05f) >= 4.8f) return c
+        v -= 0.01f
+    }
+    return hsv(h, 0.85f, 0.2f)
+}
+
+private fun hsv(h: Float, s: Float, v: Float) = Color.hsv(((h % 360f) + 360f) % 360f, s, v)
+
+/**
+ * The scheme for one colour theme. Every colour is derived from one hue with
+ * fixed saturation and value, so each theme has the same contrast as the
+ * indigo one: text on the accent and on the surfaces is checked in
+ * `ci/theme_contrast.py`, which mirrors these numbers.
+ */
+internal fun colorSchemeFor(theme: ColorTheme, dark: Boolean, customHue: Float): ColorScheme {
+    val base = if (dark) DarkColors else LightColors
+    if (dark && theme == ColorTheme.AMOLED) {
+        return base.copy(
+            background = Color.Black,
+            surface = Color(0xFF0A0A0C),
+            surfaceVariant = Color(0xFF16171C),
+            outline = Color(0xFF2A2D38),
+            outlineVariant = Color(0xFF1B1D25),
+        )
+    }
+    val h = theme.hue(customHue) ?: return base
+    // A custom accent keeps the neutral charcoal; the named colours tint it too.
+    val tinted = theme != ColorTheme.CUSTOM
+    return if (dark) {
+        base.copy(
+            primary = hsv(h, 0.55f, 1.0f),
+            onPrimary = hsv(h, 0.6f, 0.10f),
+            primaryContainer = hsv(h, 0.6f, 0.32f),
+            onPrimaryContainer = hsv(h, 0.15f, 1.0f),
+            background = if (tinted) hsv(h, 0.30f, 0.07f) else base.background,
+            surface = if (tinted) hsv(h, 0.28f, 0.10f) else base.surface,
+            surfaceVariant = if (tinted) hsv(h, 0.24f, 0.15f) else base.surfaceVariant,
+            outline = if (tinted) hsv(h, 0.22f, 0.25f) else base.outline,
+            outlineVariant = if (tinted) hsv(h, 0.22f, 0.17f) else base.outlineVariant,
+        )
+    } else {
+        base.copy(
+            primary = lightAccent(h),
+            onPrimary = Color.White,
+            primaryContainer = hsv(h, 0.14f, 1.0f),
+            onPrimaryContainer = hsv(h, 0.90f, 0.22f),
+            background = if (tinted) hsv(h, 0.03f, 0.98f) else base.background,
+            surfaceVariant = if (tinted) hsv(h, 0.05f, 0.95f) else base.surfaceVariant,
+            outlineVariant = if (tinted) hsv(h, 0.07f, 0.92f) else base.outlineVariant,
+        )
+    }
+}
+
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 @Composable
 fun BocchiTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     font: AppFont = AppFont.DEFAULT,
+    colorTheme: ColorTheme = ColorTheme.BOCCHI,
+    customHue: Float = 265f,
     content: @Composable () -> Unit,
 ) {
     MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
+        colorScheme = remember(darkTheme, colorTheme, customHue) { colorSchemeFor(colorTheme, darkTheme, customHue) },
         shapes = BocchiShapes,
         // One typography for every locale: Cairo for Arabic and Latin alike,
         // same sizes, weights and line heights. No branch on language.

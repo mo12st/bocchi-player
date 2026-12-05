@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.ScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Animation
@@ -171,6 +172,10 @@ import com.bocchi.player.data.sources.DeviceCodecs
 import com.bocchi.player.data.settings.AudioQuality
 import com.bocchi.player.data.settings.DownloadQuality
 import com.bocchi.player.data.settings.ThemeMode
+import com.bocchi.player.data.settings.ColorTheme
+import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.bocchi.player.data.settings.AppFont
 import com.bocchi.player.data.settings.PlayerTheme
 import com.bocchi.player.data.stats.Backup
@@ -505,13 +510,25 @@ fun SettingsScreen(
                 // the row needs before it will do anything.
             }
 
+            // The categories, each a page of its own — until there is a query,
+            // when their rows answer here instead (below).
+            if (!searching) {
+                SettingsCategoryList(onOpen = onOpenSection)
+                if (watchAvailable) {
+                    SettingsGroup {
+                        WearOsSettingsRow(onClick = onWearOs)
+                    }
+                }
+            }
+        }
+
             // The row that used to sit at the top of this group was called
             // "Lossless / HQ Audio" and toggled `SourceRegistry.setModuleEnabled` —
             // it switched the *module source* on and off, not lossless. Sources
             // above lists that as the module's own row now. Lossless itself is no
             // longer a setting at all — see
             // [SourceResolver.requestForNow][com.bocchi.player.data.sources.SourceResolver.requestForNow].
-            SearchableSettingsGroup(search, header = stringResource(R.string.audio_quality)) {
+        if (shows(SettingsCategory.AUDIO)) SearchableSettingsGroup(search, header = stringResource(R.string.audio_quality)) {
                 val sourceTitle = stringResource(R.string.source)
                 val sourceSubtitle = stringResource(R.string.sources_subtitle)
                 row(sourceTitle, sourceSubtitle, "addon", "lossless") {
@@ -595,24 +612,58 @@ fun SettingsScreen(
                 }
             }
 
-            // The categories, each a page of its own — until there is a query,
-            // when their rows answer here instead (below).
-            if (!searching) {
-                SettingsCategoryList(onOpen = onOpenSection)
-                if (watchAvailable) {
-                    SettingsGroup {
-                        WearOsSettingsRow(onClick = onWearOs)
-                    }
-                }
-            }
-        }
 
         // Its own group rather than rows bolted onto the two above, because a
         // download is not a third kind of connection. The ceilings answer "what
         // does this minute cost"; these answer "what am I keeping, and when may
         // it be fetched" — and those two questions only make sense read
         // together, which is what puts them side by side here.
-        if (shows(SettingsCategory.DOWNLOADS)) SearchableSettingsGroup(search, header = stringResource(R.string.downloads)) {
+        if (shows(SettingsCategory.LIBRARY)) SearchableSettingsGroup(search, header = stringResource(R.string.local_music)) {
+            val localMusicFolderTitle = stringResource(R.string.local_music_folder)
+            row(localMusicFolderTitle, "folder", "offline", "files") {
+                SettingsRow(
+                    icon = SfIcons.Folder,
+                    title = localMusicFolderTitle,
+                    subtitle = LocalMediaRepository.selectedFolderLabel(localMusicFolderUri)
+                        ?: stringResource(R.string.all_audio_folders),
+                    onClick = { localMusicFolderPicker.launch(null) },
+                )
+            }
+            if (localMusicFolderUri.isNotBlank()) {
+                val useAllAudioFoldersTitle = stringResource(R.string.use_all_audio_folders)
+                row(useAllAudioFoldersTitle, "folder") {
+                    SettingsRow(
+                        icon = SfIcons.LibraryMusic,
+                        title = useAllAudioFoldersTitle,
+                        subtitle = stringResource(R.string.use_all_audio_folders_subtitle),
+                        onClick = { AppSettings.setLocalMusicFolderUri("") },
+                    )
+                }
+            }
+            val filterNonMusicAudioTitle = stringResource(R.string.filter_non_music_audio)
+            row(filterNonMusicAudioTitle, "podcast", "recording") {
+                SettingsRow(
+                    icon = SfIcons.FilterAlt,
+                    title = filterNonMusicAudioTitle,
+                    subtitle = stringResource(R.string.filter_non_music_audio_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = filterNonMusicAudio,
+                            onCheckedChange = AppSettings::setFilterNonMusicAudio,
+                        )
+                    },
+                    onClick = { AppSettings.setFilterNonMusicAudio(!filterNonMusicAudio) },
+                )
+            }
+        }
+
+        val cacheUnlimited = cacheLimitBytes == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES
+        // The slider's last stop, one step past the largest fixed size, is
+        // "Unlimited" — see [AppSettings.setAudioCacheLimitBytes].
+        val cacheLimitMb = if (cacheUnlimited) CACHE_UNLIMITED_STOP_MB else (cacheLimitBytes / (1024 * 1024)).toInt()
+        val unlimitedLabel = stringResource(R.string.song_cache_unlimited)
+        val cacheLimitLabel = if (cacheUnlimited) unlimitedLabel else formatCacheSize(cacheLimitMb)
+        if (shows(SettingsCategory.LIBRARY)) SearchableSettingsGroup(search, header = stringResource(R.string.downloads)) {
             val downloadQualityTitle = stringResource(R.string.download_quality)
             row(downloadQualityTitle, "offline", "lossless") {
                 SettingsRow(
@@ -688,9 +739,9 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
+        if (shows(SettingsCategory.AUDIO)) SearchableSettingsGroup(
             search,
-            header = stringResource(R.string.playback),
+            header = stringResource(R.string.settings_sound),
             footer = stringResource(R.string.bit_perfect_bypassed_footer).takeIf { bitPerfectReady },
         ) {
             val outputPrecisionTitle = stringResource(R.string.output_precision)
@@ -820,6 +871,66 @@ fun SettingsScreen(
                     )
                 }
             }
+            val spatialAudioTitle = stringResource(R.string.spatial_audio)
+            row(spatialAudioTitle, "surround", "3d") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.SurroundSound,
+                        title = spatialAudioTitle,
+                        // Widening a JOC stream would fight the object-based mix
+                        // Dolby has already spatialized, so the service holds this
+                        // off for the duration of an Atmos track — see
+                        // `PlaybackService.applySpatialAudioEnabled`. Said on the
+                        // row because the switch stays where the listener left it,
+                        // and a switch reading "on" over an effect that is not
+                        // running is the same silent lie the equaliser screen used
+                        // to tell.
+                        subtitle = if (playingDolbyAtmos) {
+                            stringResource(R.string.spatial_audio_atmos_subtitle)
+                        } else {
+                            stringResource(R.string.spatial_audio_subtitle)
+                        },
+                        trailing = {
+                            IosSwitch(
+                                checked = spatialAudio,
+                                onCheckedChange = AppSettings::setSpatialAudio,
+                            )
+                        },
+                        onClick = { AppSettings.setSpatialAudio(!spatialAudio) },
+                    )
+                }
+            }
+            // The presets sit beside the widener: both colour the sound rather
+            // than correct it, and both are one tap from the music.
+            val soundPresetTitle = stringResource(R.string.sound_preset)
+            row(soundPresetTitle, "preset", "radio", "cathedral", "water", "karaoke", "night", "vocal") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.SurroundSound,
+                        title = soundPresetTitle,
+                        subtitle = soundPresetLabel(soundPreset),
+                        onClick = { showSoundPresets = true },
+                    )
+                }
+            }
+            // The system panel is not listed here as well. A device with a
+            // Dolby or Dirac panel has something Bocchi cannot reproduce and
+            // keeps its row — but one level in, at the foot of the equaliser
+            // screen, rather than as a second equaliser entry alongside ours.
+            val equalizerTitle = stringResource(R.string.equalizer)
+            row(equalizerTitle, "eq", "bass", "treble") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.Tune,
+                        title = equalizerTitle,
+                        subtitle = stringResource(R.string.equalizer_subtitle),
+                        onClick = onEqualizer,
+                    )
+                }
+            }
+        }
+
+        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(search, header = stringResource(R.string.playback)) {
             // Automix decides its own length from each pair of tracks —
             // tempo, key, structure — so it replaces the manual slider rather
             // than needing it set to anything first.
@@ -997,66 +1108,9 @@ fun SettingsScreen(
                     onClick = { AppSettings.setSleepTimerFadeOut(!sleepTimerFadeOut) },
                 )
             }
-            val spatialAudioTitle = stringResource(R.string.spatial_audio)
-            row(spatialAudioTitle, "surround", "3d") {
-                BypassedByBitPerfect(bitPerfectReady) {
-                    SettingsRow(
-                        icon = SfIcons.SurroundSound,
-                        title = spatialAudioTitle,
-                        // Widening a JOC stream would fight the object-based mix
-                        // Dolby has already spatialized, so the service holds this
-                        // off for the duration of an Atmos track — see
-                        // `PlaybackService.applySpatialAudioEnabled`. Said on the
-                        // row because the switch stays where the listener left it,
-                        // and a switch reading "on" over an effect that is not
-                        // running is the same silent lie the equaliser screen used
-                        // to tell.
-                        subtitle = if (playingDolbyAtmos) {
-                            stringResource(R.string.spatial_audio_atmos_subtitle)
-                        } else {
-                            stringResource(R.string.spatial_audio_subtitle)
-                        },
-                        trailing = {
-                            IosSwitch(
-                                checked = spatialAudio,
-                                onCheckedChange = AppSettings::setSpatialAudio,
-                            )
-                        },
-                        onClick = { AppSettings.setSpatialAudio(!spatialAudio) },
-                    )
-                }
-            }
-            // The presets sit beside the widener: both colour the sound rather
-            // than correct it, and both are one tap from the music.
-            val soundPresetTitle = stringResource(R.string.sound_preset)
-            row(soundPresetTitle, "preset", "radio", "cathedral", "water", "karaoke", "night", "vocal") {
-                BypassedByBitPerfect(bitPerfectReady) {
-                    SettingsRow(
-                        icon = SfIcons.SurroundSound,
-                        title = soundPresetTitle,
-                        subtitle = soundPresetLabel(soundPreset),
-                        onClick = { showSoundPresets = true },
-                    )
-                }
-            }
-            // The system panel is not listed here as well. A device with a
-            // Dolby or Dirac panel has something Bocchi cannot reproduce and
-            // keeps its row — but one level in, at the foot of the equaliser
-            // screen, rather than as a second equaliser entry alongside ours.
-            val equalizerTitle = stringResource(R.string.equalizer)
-            row(equalizerTitle, "eq", "bass", "treble") {
-                BypassedByBitPerfect(bitPerfectReady) {
-                    SettingsRow(
-                        icon = SfIcons.Tune,
-                        title = equalizerTitle,
-                        subtitle = stringResource(R.string.equalizer_subtitle),
-                        onClick = onEqualizer,
-                    )
-                }
-            }
         }
 
-        if (shows(SettingsCategory.CONTENT_PREFERENCES)) SearchableSettingsGroup(search, header = stringResource(R.string.content_preferences)) {
+        if (shows(SettingsCategory.SERVICES)) SearchableSettingsGroup(search, header = stringResource(R.string.content_preferences)) {
             val preferMusicOnlyTitle = stringResource(R.string.prefer_music_only)
             row(preferMusicOnlyTitle, "video", "audio", "music video", "convert", "song") {
                 SettingsRow(
@@ -1156,6 +1210,10 @@ fun SettingsScreen(
                     onSelect = { AppSettings.setThemeMode(ThemeMode.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
+            }
+            val colorThemeTitle = stringResource(R.string.color_theme)
+            row(colorThemeTitle, "accent", "colour", "color", "amoled", "black", "ocean", "forest", "rose", "sunset", "custom", "hue") {
+                ColorThemePicker(title = colorThemeTitle)
             }
             val fontTitle = stringResource(R.string.font)
             row(fontTitle, "typeface", "sf pro", "legacy") {
@@ -1417,6 +1475,23 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+
+        if (shows(SettingsCategory.LANGUAGES)) SearchableSettingsGroup(search, header = stringResource(R.string.language)) {
+            val appLanguageTitle = stringResource(R.string.app_language)
+            row(appLanguageTitle, "locale", "translate") {
+                val selectedLanguage = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
+                    ?: Locale.getDefault().toLanguageTag()
+                SettingsRow(
+                    icon = SfIcons.Language,
+                    title = appLanguageTitle,
+                    subtitle = stringResource(languageDisplayNameRes(selectedLanguage)),
+                    onClick = onAppLanguage,
+                )
+            }
+        }
+
+        if (shows(SettingsCategory.LANGUAGES)) SearchableSettingsGroup(search, header = stringResource(R.string.lyrics_and_translation)) {
             // This row replaced the old "Synced lyrics" switch, which is still
             // the setting that turns the lookup itself off. Someone who switched
             // that off before the change would be left without lyrics and no
@@ -1553,52 +1628,7 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.LOCAL_MUSIC)) SearchableSettingsGroup(search, header = stringResource(R.string.local_music)) {
-            val localMusicFolderTitle = stringResource(R.string.local_music_folder)
-            row(localMusicFolderTitle, "folder", "offline", "files") {
-                SettingsRow(
-                    icon = SfIcons.Folder,
-                    title = localMusicFolderTitle,
-                    subtitle = LocalMediaRepository.selectedFolderLabel(localMusicFolderUri)
-                        ?: stringResource(R.string.all_audio_folders),
-                    onClick = { localMusicFolderPicker.launch(null) },
-                )
-            }
-            if (localMusicFolderUri.isNotBlank()) {
-                val useAllAudioFoldersTitle = stringResource(R.string.use_all_audio_folders)
-                row(useAllAudioFoldersTitle, "folder") {
-                    SettingsRow(
-                        icon = SfIcons.LibraryMusic,
-                        title = useAllAudioFoldersTitle,
-                        subtitle = stringResource(R.string.use_all_audio_folders_subtitle),
-                        onClick = { AppSettings.setLocalMusicFolderUri("") },
-                    )
-                }
-            }
-            val filterNonMusicAudioTitle = stringResource(R.string.filter_non_music_audio)
-            row(filterNonMusicAudioTitle, "podcast", "recording") {
-                SettingsRow(
-                    icon = SfIcons.FilterAlt,
-                    title = filterNonMusicAudioTitle,
-                    subtitle = stringResource(R.string.filter_non_music_audio_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = filterNonMusicAudio,
-                            onCheckedChange = AppSettings::setFilterNonMusicAudio,
-                        )
-                    },
-                    onClick = { AppSettings.setFilterNonMusicAudio(!filterNonMusicAudio) },
-                )
-            }
-        }
-
-        val cacheUnlimited = cacheLimitBytes == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES
-        // The slider's last stop, one step past the largest fixed size, is
-        // "Unlimited" — see [AppSettings.setAudioCacheLimitBytes].
-        val cacheLimitMb = if (cacheUnlimited) CACHE_UNLIMITED_STOP_MB else (cacheLimitBytes / (1024 * 1024)).toInt()
-        val unlimitedLabel = stringResource(R.string.song_cache_unlimited)
-        val cacheLimitLabel = if (cacheUnlimited) unlimitedLabel else formatCacheSize(cacheLimitMb)
-        if (shows(SettingsCategory.STORAGE)) SearchableSettingsGroup(search, header = stringResource(R.string.storage)) {
+        if (shows(SettingsCategory.LIBRARY)) SearchableSettingsGroup(search, header = stringResource(R.string.storage)) {
             val showCacheFolderTitle = stringResource(R.string.show_cache_folder)
             row(showCacheFolderTitle, "cache", "cached songs", "library", "folder") {
                 SettingsRow(
@@ -1671,7 +1701,7 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.YOUR_DATA)) SearchableSettingsGroup(search, header = stringResource(R.string.your_data)) {
+        if (shows(SettingsCategory.LIBRARY)) SearchableSettingsGroup(search, header = stringResource(R.string.your_data)) {
             val replayTitle = stringResource(R.string.replay)
             row(replayTitle, "stats", "history", "wrapped") {
                 SettingsRow(
@@ -1883,16 +1913,15 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.LANGUAGE)) SearchableSettingsGroup(search, header = stringResource(R.string.language)) {
-            val appLanguageTitle = stringResource(R.string.app_language)
-            row(appLanguageTitle, "locale", "translate") {
-                val selectedLanguage = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
-                    ?: Locale.getDefault().toLanguageTag()
+
+        if (section == SettingsCategory.ABOUT) {
+            SettingsGroup {
+                SettingsRow(icon = SfIcons.Extension, title = "Bocchi", subtitle = version.orEmpty())
+                RowDivider()
                 SettingsRow(
-                    icon = SfIcons.Language,
-                    title = appLanguageTitle,
-                    subtitle = stringResource(languageDisplayNameRes(selectedLanguage)),
-                    onClick = onAppLanguage,
+                    icon = Icons.Rounded.Info,
+                    title = stringResource(R.string.settings_license),
+                    subtitle = stringResource(R.string.settings_license_value),
                 )
             }
         }
@@ -3074,30 +3103,28 @@ internal fun SegmentedControl(
  * they stay on the main page, where they always were.
  */
 enum class SettingsCategory(@param:StringRes val title: Int) {
-    DOWNLOADS(R.string.downloads),
     PLAYBACK(R.string.playback),
-    CONTENT_PREFERENCES(R.string.content_preferences),
+    AUDIO(R.string.settings_audio),
+    LIBRARY(R.string.library),
+    SERVICES(R.string.settings_services),
+    LANGUAGES(R.string.settings_languages),
     APPEARANCE(R.string.appearance),
     PERFORMANCE(R.string.performance),
-    LOCAL_MUSIC(R.string.local_music),
-    STORAGE(R.string.storage),
-    YOUR_DATA(R.string.your_data),
     MISCELLANEOUS(R.string.miscellaneous),
-    LANGUAGE(R.string.language),
+    ABOUT(R.string.settings_about),
     ;
 
     val icon: ImageVector
         get() = when (this) {
-            DOWNLOADS -> SfIcons.Download
             PLAYBACK -> SfIcons.PlayCircle
-            CONTENT_PREFERENCES -> SfIcons.Video
+            AUDIO -> SfIcons.GraphicEq
+            LIBRARY -> SfIcons.LibraryMusic
+            SERVICES -> SfIcons.Extension
+            LANGUAGES -> SfIcons.Language
             APPEARANCE -> SfIcons.Appearance
             PERFORMANCE -> SfIcons.Performance
-            LOCAL_MUSIC -> SfIcons.LibraryMusic
-            STORAGE -> SfIcons.Storage
-            YOUR_DATA -> SfIcons.YourData
             MISCELLANEOUS -> SfIcons.Miscellaneous
-            LANGUAGE -> SfIcons.Language
+            ABOUT -> Icons.Rounded.Info
         }
 }
 
@@ -3434,4 +3461,73 @@ private fun GeminiKeyRow(title: String) {
             }
         },
     )
+}
+
+
+private fun ColorTheme.labelRes(): Int = when (this) {
+    ColorTheme.BOCCHI -> R.string.color_theme_bocchi
+    ColorTheme.AMOLED -> R.string.color_theme_amoled
+    ColorTheme.OCEAN -> R.string.color_theme_ocean
+    ColorTheme.FOREST -> R.string.color_theme_forest
+    ColorTheme.ROSE -> R.string.color_theme_rose
+    ColorTheme.SUNSET -> R.string.color_theme_sunset
+    ColorTheme.CUSTOM -> R.string.color_theme_custom
+}
+
+/**
+ * The colour theme row: a swatch per theme and, for Custom, a hue slider.
+ * The swatch shows the accent the theme paints in dark mode; AMOLED shows
+ * black with an outline so it still reads on a black card.
+ */
+@Composable
+private fun ColorThemePicker(title: String) {
+    val selected by AppSettings.colorTheme.collectAsStateWithLifecycle()
+    val hue by AppSettings.customHue.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = SfIcons.Appearance,
+        title = title,
+        subtitle = stringResource(selected.labelRes()),
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        ColorTheme.entries.forEach { theme ->
+            val label = stringResource(theme.labelRes())
+            val swatch = when (theme) {
+                ColorTheme.AMOLED -> Color.Black
+                ColorTheme.CUSTOM -> com.bocchi.player.ui.theme.colorSchemeFor(theme, true, hue).primary
+                else -> com.bocchi.player.ui.theme.colorSchemeFor(theme, true, hue).primary
+            }
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(swatch)
+                    .border(
+                        width = if (theme == selected) 3.dp else 1.dp,
+                        color = if (theme == selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                        shape = CircleShape,
+                    )
+                    .semantics { contentDescription = label }
+                    .clickable { AppSettings.setColorTheme(theme) },
+            )
+        }
+    }
+    if (selected == ColorTheme.CUSTOM) {
+        Slider(
+            value = hue,
+            onValueChange = AppSettings::setCustomHue,
+            valueRange = 0f..360f,
+            modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 8.dp),
+        )
+    }
+    if (selected == ColorTheme.AMOLED) {
+        Text(
+            text = stringResource(R.string.color_theme_amoled_note),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
+        )
+    }
 }

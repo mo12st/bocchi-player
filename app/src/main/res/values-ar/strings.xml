@@ -1636,4 +1636,21 @@
     <string name="gemini_key_testing">بجرّب…</string>
     <string name="gemini_key_works">المفتاح شغال.</string>
     <string name="gemini_key_nothing_to_test">اكتب مفتاح أو احفظ واحد الأول.</string>
+    <string name="color_theme">لون التطبيق</string>
+    <string name="color_theme_bocchi">بوتشي</string>
+    <string name="color_theme_amoled">أسود AMOLED</string>
+    <string name="color_theme_ocean">محيط</string>
+    <string name="color_theme_forest">غابة</string>
+    <string name="color_theme_rose">وردي</string>
+    <string name="color_theme_sunset">غروب</string>
+    <string name="color_theme_custom">مخصص</string>
+    <string name="color_theme_amoled_note">الأسود الكامل بيشتغل في الوضع الداكن بس. الوضع الفاتح بيفضل بألوانه.</string>
+    <string name="settings_audio">الصوت والمؤثرات</string>
+    <string name="settings_sound">المخرج والصوت</string>
+    <string name="settings_services">Spotify و YouTube</string>
+    <string name="settings_languages">اللغات والترجمة</string>
+    <string name="lyrics_and_translation">الكلمات والترجمة</string>
+    <string name="settings_about">عن التطبيق</string>
+    <string name="settings_license">الرخصة</string>
+    <string name="settings_license_value">GPLv3، مبني على BitChord</string>
 </resources>

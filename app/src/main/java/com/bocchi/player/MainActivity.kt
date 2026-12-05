@@ -450,6 +450,8 @@ class MainActivity : AppCompatActivity() {
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+            val colorTheme by AppSettings.colorTheme.collectAsStateWithLifecycle()
+            val customHue by AppSettings.customHue.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
             val iosOverscrollFactory = rememberIosOverscrollFactory()
@@ -463,7 +465,7 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            BocchiTheme(darkTheme = darkTheme, font = appFont) {
+            BocchiTheme(darkTheme = darkTheme, font = appFont, colorTheme = colorTheme, customHue = customHue) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for Bocchi, is a page that
                 // paints no background of its own. Everywhere a page is not

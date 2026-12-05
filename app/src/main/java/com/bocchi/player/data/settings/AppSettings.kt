@@ -135,6 +135,14 @@ enum class ThemeMode(val label: String) {
 }
 
 /**
+ * The app's colour theme. [BOCCHI] is the original indigo; [AMOLED] is the same
+ * accent on true black (dark mode only, light mode keeps the light palette);
+ * the colour names tint the accent and the surfaces; [CUSTOM] takes its accent
+ * from [AppSettings.customHue].
+ */
+enum class ColorTheme { BOCCHI, AMOLED, OCEAN, FOREST, ROSE, SUNSET, CUSTOM }
+
+/**
  * How the app's SF Pro Display is set. [DEFAULT] draws each weight one cut
  * lighter and spaces it to Apple Music's own screens; [LEGACY] is the cut the
  * app shipped with before that, every weight its own and spaced tight.
@@ -465,6 +473,9 @@ object AppSettings {
 
     val playbackSpeed = MutableStateFlow(1.0f)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
+    val colorTheme = MutableStateFlow(ColorTheme.BOCCHI)
+    /** Hue in degrees, 0 to 360, the accent of [ColorTheme.CUSTOM]. */
+    val customHue = MutableStateFlow(265f)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
 
     /** Keep playing similar music once the queue runs out. */
@@ -1143,6 +1154,10 @@ object AppSettings {
         equalizerBands.value = readEqualizerBands()
         equalizerPreset.value = EqualizerPreset.matching(equalizerBands.value)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
+        colorTheme.value = runCatching {
+            ColorTheme.valueOf(prefs.getString(KEY_COLOR_THEME, null) ?: "BOCCHI")
+        }.getOrDefault(ColorTheme.BOCCHI)
+        customHue.value = prefs.getFloat(KEY_CUSTOM_HUE, 265f).coerceIn(0f, 360f)
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
         }.getOrDefault(ThemeMode.DARK)
@@ -1619,6 +1634,16 @@ object AppSettings {
     fun setHomeSource(value: String) {
         homeSource.value = value
         prefs.edit().putString(KEY_HOME_SOURCE, value).apply()
+    }
+
+    fun setColorTheme(value: ColorTheme) {
+        colorTheme.value = value
+        prefs.edit().putString(KEY_COLOR_THEME, value.name).apply()
+    }
+
+    fun setCustomHue(value: Float) {
+        customHue.value = value.coerceIn(0f, 360f)
+        prefs.edit().putFloat(KEY_CUSTOM_HUE, customHue.value).apply()
     }
 
     fun setThemeMode(value: ThemeMode) {
@@ -2577,6 +2602,8 @@ object AppSettings {
     private const val KEY_EQ_BANDS = "equalizer_bands"
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"
+    private const val KEY_COLOR_THEME = "color_theme"
+    private const val KEY_CUSTOM_HUE = "custom_hue"
     private const val KEY_APP_FONT = "app_font"
     private const val KEY_AUTOPLAY = "autoplay"
     private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"

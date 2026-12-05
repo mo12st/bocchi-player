@@ -261,7 +261,7 @@ object LyricsTranslation {
     private const val MASRI_ENDPOINT = "https://text.pollinations.ai/openai"
     private const val MASRI_MODEL = "openai-fast"
     private const val MASRI_CACHE_DIRECTORY = "lyrics_masri_v1"
-    private const val MASRI_MAX_CHARS = 6_000
+    private const val MASRI_MAX_CHARS = 12_000
     private const val MASRI_MAX_FILES = 400
     private const val MASRI_SPACING_MS = 46_000L
     private val masriGate = Mutex()
@@ -298,7 +298,7 @@ object LyricsTranslation {
         slots: List<TextSlot>,
     ): Result {
         if (mostlyArabic(slots)) return Result.SameLanguage("ar")
-        val key = cacheKey(trackId, if (geminiKey()?.isNotBlank() == true) "masri-gemini-v1" else "masri-llm-v1", slots)
+        val key = cacheKey(trackId, if (geminiKey()?.isNotBlank() == true) "masri-gemini-v2" else "masri-llm-v2", slots)
         readMasri(key)?.takeIf { it.size == slots.size }?.let { texts ->
             return Result.Translated(rebuild(lines, slots, texts), "und", fromCache = true)
         }
@@ -359,12 +359,19 @@ object LyricsTranslation {
     private const val GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent"
 
     private fun masriPrompt(texts: List<String>): String {
+        val n = texts.size
         return buildString {
-            append("Translate these ").append(texts.size).append(" numbered lines of text into Egyptian Arabic dialect (Masri, Arabic script). ")
-            append("Reply with ONLY a JSON array of exactly ").append(texts.size).append(" strings, in order, no other text. ")
-            append("Each string is a faithful natural Egyptian rendering of its line. ")
-            append("If, and only if, the line is a metaphor or idiom, append a space and then in square brackets the closest Egyptian idiom or proverb, or a short Egyptian meaning of it. ")
-            append("Literal lines get no brackets.\n\n")
+            append("You are a gifted Egyptian lyricist adapting a song for Egyptian listeners. Below are ").append(n)
+            append(" numbered lines of ONE song (Japanese, English or mixed). ")
+            append("First read the whole song and feel it: the story, who is singing to whom, the mood and the emotion underneath. ")
+            append("Then rewrite each line as a moving, poetic line in everyday Cairo colloquial Arabic (Arabic script), the way a real Egyptian song would carry that feeling: ")
+            append("strong imagery, natural rhythm, short singable phrasing, rhyme or echo between lines where it comes naturally. ")
+            append("Convey the MEANING and the EMOTION, never the words one by one. Do not go through romaji or a word-for-word English gloss; understand the original line, then say it. ")
+            append("Map metaphors and idioms to an Egyptian image or expression that hits the same feeling. A flat explanation or a literal gloss is wrong. ")
+            append("Names and set English hook phrases may stay in Latin letters when a fan would sing them that way. ")
+            append("Line i of your answer must match line i of the song: exactly ").append(n)
+            append(" strings, never merge, split, skip or reorder. Reply with ONLY a JSON array of exactly ").append(n)
+            append(" strings, no other text. Add a bracketed note only for a strong idiom that would not be clear alone, a few words at most.\n\n")
             texts.forEachIndexed { i, t -> append(i + 1).append(". ").append(t).append('\n') }
         }
     }

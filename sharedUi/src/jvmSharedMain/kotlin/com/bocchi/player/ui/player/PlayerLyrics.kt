@@ -553,7 +553,13 @@ internal fun LyricsStatusWithChange(
 ) {
     val haptics = rememberHaptics()
     Row(
-        modifier = modifier.additiveChrome(LocalPlayerChrome.current),
+        // The blend layer is only as big as the row, and the font's glyphs run
+        // past the 21sp line box (Cairo's ascent and descent are tall), so the
+        // vertical padding goes inside the layer: outside it the caption's
+        // lower half was cut off. Callers no longer pad it themselves.
+        modifier = modifier
+            .additiveChrome(LocalPlayerChrome.current)
+            .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

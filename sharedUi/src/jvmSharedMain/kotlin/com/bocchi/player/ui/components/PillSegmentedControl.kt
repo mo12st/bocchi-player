@@ -145,78 +145,79 @@ fun PillSegmentedControl(
         // Everything below is placed in pixels from the left, so the container
         // is pinned to LTR: the mirroring has already happened, in [order].
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .then(
-                    if (scrolls) {
-                        // Out at whichever edge has more beyond it, deepening as
-                        // that edge's overflow grows to a fade's width.
-                        val fadePx = with(density) { EDGE_FADE.toPx() }
-                        Modifier
-                            .fadingEdges(
-                                EDGE_FADE,
-                                start = { scroll.value / fadePx },
-                                end = { (scroll.maxValue - scroll.value) / fadePx },
-                            )
-                            .horizontalScroll(scroll)
-                    } else {
-                        Modifier
-                    },
-                ),
-        ) {
             Box(
                 Modifier
-                    .width(with(density) { contentWidth.toDp() })
-                    .padding(vertical = TRACK_PADDING),
+                    .fillMaxWidth()
+                    .then(
+                        if (scrolls) {
+                            // Out at whichever edge has more beyond it, deepening as
+                            // that edge's overflow grows to a fade's width.
+                            val fadePx = with(density) { EDGE_FADE.toPx() }
+                            Modifier
+                                .fadingEdges(
+                                    EDGE_FADE,
+                                    start = { scroll.value / fadePx },
+                                    end = { (scroll.maxValue - scroll.value) / fadePx },
+                                )
+                                .horizontalScroll(scroll)
+                        } else {
+                            Modifier
+                        },
+                    ),
             ) {
-                if (selectedSlot != null) {
-                    Box(
-                        Modifier
-                            .matchParentSize()
-                            // Read here rather than in composition, so the slide
-                            // relays this box out and recomposes nothing.
-                            .layout { measurable, constraints ->
-                                val width = pillWidth.roundToInt().coerceAtLeast(0)
-                                val placeable = measurable.measure(Constraints.fixed(width, constraints.maxHeight))
-                                layout(constraints.maxWidth, constraints.maxHeight) {
-                                    placeable.place(pillStart.roundToInt(), 0)
+                Box(
+                    Modifier
+                        .width(with(density) { contentWidth.toDp() })
+                        .padding(vertical = TRACK_PADDING),
+                ) {
+                    if (selectedSlot != null) {
+                        Box(
+                            Modifier
+                                .matchParentSize()
+                                // Read here rather than in composition, so the slide
+                                // relays this box out and recomposes nothing.
+                                .layout { measurable, constraints ->
+                                    val width = pillWidth.roundToInt().coerceAtLeast(0)
+                                    val placeable = measurable.measure(Constraints.fixed(width, constraints.maxHeight))
+                                    layout(constraints.maxWidth, constraints.maxHeight) {
+                                        placeable.place(pillStart.roundToInt(), 0)
+                                    }
                                 }
-                            }
-                            .clip(PillShape)
-                            .background(pillColor),
-                    )
-                }
-                order.forEachIndexed { slot, index ->
-                    Box(
-                        modifier = Modifier
-                            .atX(starts[slot])
-                            .width(with(density) { widths[slot].toDp() })
-                            .clickable(
-                                enabled = enabled && index !in disabled,
-                                interactionSource = null,
-                                indication = null,
-                            ) {
-                                if (index != selected) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSelect(index)
-                                }
-                            }
-                            .padding(vertical = LABEL_VERTICAL_PADDING),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = options[index],
-                            style = style,
-                            color = if (index in disabled) labelColor.copy(alpha = DISABLED_LABEL_ALPHA) else labelColor,
-                            maxLines = 1,
-                            softWrap = false,
+                                .clip(PillShape)
+                                .background(pillColor),
                         )
+                    }
+                    order.forEachIndexed { slot, index ->
+                        Box(
+                            modifier = Modifier
+                                .atX(starts[slot])
+                                .width(with(density) { widths[slot].toDp() })
+                                .clickable(
+                                    enabled = enabled && index !in disabled,
+                                    interactionSource = null,
+                                    indication = null,
+                                ) {
+                                    if (index != selected) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onSelect(index)
+                                    }
+                                }
+                                .padding(vertical = LABEL_VERTICAL_PADDING),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = options[index],
+                                style = style,
+                                color = if (index in disabled) labelColor.copy(alpha = DISABLED_LABEL_ALPHA) else labelColor,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
                     }
                 }
             }
         }
-        }
+    }
 }
 
 /** Placed [x] pixels along. */

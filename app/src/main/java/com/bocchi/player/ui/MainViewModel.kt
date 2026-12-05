@@ -2232,7 +2232,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val sections = runCatching {
             SpotifyLibrary.home(java.util.TimeZone.getDefault().id)
         }.getOrDefault(emptyList())
-        return listOf(base) + sections.map { sec -> HomeShelf(sec.title, sec.items.map(::card)) }
+        return listOf(base) + sections.map { sec ->
+            // Spotify's own layout cues: the untitled lead block is the
+            // quick-access grid, favourite artists are round, and the recent
+            // rotation is a list.
+            val lower = sec.title.lowercase(Locale.ROOT)
+            val layout = when {
+                sec.title.isBlank() -> ShelfLayout.GRID
+                "favorite artists" in lower || "favourite artists" in lower -> ShelfLayout.CIRCLES
+                "recent rotation" in lower -> ShelfLayout.LIST
+                else -> ShelfLayout.CARDS
+            }
+            HomeShelf(sec.title, sec.items.map(::card), layout = layout)
+        }
     }
 
     /**

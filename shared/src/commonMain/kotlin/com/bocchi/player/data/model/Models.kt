@@ -500,6 +500,12 @@ enum class ShelfLayout {
 
     /** Widescreen cards for music videos. */
     VIDEO,
+
+    /** Two columns of small shortcut tiles, a cover beside a name. */
+    GRID,
+
+    /** Round cards, for artists. */
+    CIRCLES,
 }
 
 /** The signed-in Google account, as YouTube Music reports it. */

@@ -453,8 +453,8 @@ internal fun parseHome(root: JsonObject): List<SpotifyShelf> {
         ?: return emptyList()
     return sections.mapNotNull { section ->
         val data = section.jsonObject.obj("data")
+        // The untitled lead section is the quick-access block; it is kept, with an empty title.
         val title = data?.obj("title")?.str("transformedLabel").orEmpty()
-        if (title.isBlank()) return@mapNotNull null
         val items = section.jsonObject.obj("sectionItems")?.arr("items").orEmpty().mapNotNull { item ->
             val content = item.jsonObject.obj("content")?.obj("data")
                 ?: item.jsonObject.obj("item")?.obj("data")

@@ -204,6 +204,13 @@ object SpotifyLibrary {
      * live one from the web player's own bundle when the first try is refused.
      */
     private const val HOME = "e8cedfc1aa7cc8bad7a83a3f39456164fbca7eb92dd626640a5910991ec898c0"
+
+    /**
+     * The search query's hash as the web player's search chunk carries it today.
+     * Pinned only as a first attempt: [refreshHashes] reads the live one out of
+     * that same chunk, which is the only place it exists.
+     */
+    private const val SEARCH = "dd4baf2c2759133c5422531bda654eadd8363589991778e0496abb8b9d9a40bc"
     private val liveHashes = java.util.concurrent.ConcurrentHashMap<String, String>()
     @Volatile private var hashesRefreshedAt = 0L
 
@@ -232,12 +239,31 @@ object SpotifyLibrary {
             val scripts = Regex("""https://open\.spotifycdn\.com/[^"'\s>]+\.js""").findAll(page)
                 .map { it.value }.distinct().filter { it.contains("web-player") }.take(6).toList()
             val pattern = Regex("""new [\w$]+(?:\.[\w$]+)?\("(\w+)","(?:query|mutation|subscription)","([0-9a-f]{64})"""")
-            for (url in scripts) {
-                val text = runCatching { fetch(url) }.getOrDefault("")
+            fun scan(text: String) {
                 pattern.findAll(text).forEach { liveHashes[it.groupValues[1]] = it.groupValues[2] }
             }
+            val texts = scripts.map { runCatching { fetch(it) }.getOrDefault("") }
+            texts.forEach(::scan)
+            // The search page is a lazy chunk. `searchDesktop` and the rest of the
+            // search family are not in the bundles the player loads up front, which
+            // is why this used to find no hash for them and every search came back
+            // empty. The chunk's name and hash are in the player's own chunk map.
+            val searchChunk = texts.firstNotNullOfOrNull { searchChunkUrl(it) }
+            if (searchChunk != null) scan(runCatching { fetch(searchChunk) }.getOrDefault(""))
             liveHashes.isNotEmpty()
         }.getOrDefault(false)
+    }
+
+    /**
+     * The URL of the web player's search route chunk, read out of its own chunk
+     * map: `({4406:"xpui-routes-search",…})[e]+"."+({4406:"0205293c",…})[e]+".js"`.
+     * Null when the player's script does not carry that map any more.
+     */
+    private fun searchChunkUrl(playerScript: String): String? {
+        val id = Regex("""(\d+):"xpui-routes-search"""").find(playerScript)?.groupValues?.get(1) ?: return null
+        val hash = Regex("""\b$id:"([0-9a-f]{8})""").findAll(playerScript)
+            .map { it.groupValues[1] }.firstOrNull() ?: return null
+        return "https://open.spotifycdn.com/cdn/build/web-player/xpui-routes-search.$hash.js"
     }
 
     private fun gql(operation: String, hash: String, variables: JsonObject, headers: Map<String, String>): JsonObject =
@@ -277,24 +303,24 @@ object SpotifyLibrary {
      * page.
      */
     suspend fun search(term: String): List<SpotifyPlaylist> = withContext(Dispatchers.IO) {
-        runCatching {
-            val variables = buildJsonObject {
-                put("searchTerm", term)
-                put("offset", 0)
-                put("limit", 12)
-                put("numberOfTopResults", 5)
-                put("includeAudiobooks", false)
-                put("includeArtistHasConcertsField", false)
-                put("includePreReleases", false)
-                put("includeLocalConcertsField", false)
-                put("includeAuthors", false)
-            }
-            // No hash is pinned for this one: it is read from the web player's
-            // own bundle, which is the only place that knows the current one.
-            if (liveHashes[SEARCH_OPERATION] == null) refreshHashes()
-            val hash = liveHashes[SEARCH_OPERATION] ?: return@runCatching emptyList()
-            parseSearchPlaylists(gql(SEARCH_OPERATION, hash, variables, authHeaders()))
-        }.getOrDefault(emptyList())
+        val variables = buildJsonObject {
+            put("searchTerm", term)
+            put("offset", 0)
+            put("limit", 12)
+            put("numberOfTopResults", 5)
+            put("includeAudiobooks", false)
+            put("includeArtistHasConcertsField", false)
+            put("includePreReleases", false)
+            put("includeAlbumPreReleases", false)
+            put("includeLocalConcertsField", false)
+            put("includeAuthors", false)
+            put("includeEpisodeContentRatingsV2", true)
+        }
+        if (liveHashes[SEARCH_OPERATION] == null) refreshHashes()
+        // Never skip the call: a query that cannot be asked has to fail out loud
+        // rather than look like an empty result. [gql] swaps in the live hash and
+        // retries when this one has been rotated.
+        parseSearchPlaylists(gql(SEARCH_OPERATION, liveHashes[SEARCH_OPERATION] ?: SEARCH, variables, authHeaders()))
     }
 
     private suspend fun apiGet(path: String): JsonObject {
@@ -379,7 +405,10 @@ private const val SEARCH_OPERATION = "searchDesktop"
  * dropped rather than guessed at.
  */
 internal fun parseSearchPlaylists(root: JsonObject): List<SpotifyPlaylist> {
-    val items = root.obj("data")?.obj("searchV2")?.obj("playlistsV2")?.arr("items")
+    val search = root.obj("data")?.obj("searchV2") ?: return emptyList()
+    // `playlists` is what the current search answer carries; `playlistsV2` was
+    // the older name and is kept as a fallback rather than a requirement.
+    val items = (search.obj("playlists") ?: search.obj("playlistsV2"))?.arr("items")
         ?: return emptyList()
     return items.mapNotNull { element ->
         val wrapper = element.jsonObject

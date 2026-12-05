@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.bocchi.player.ui.theme.BarPill
+import com.bocchi.player.ui.theme.LocalBarCorner
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -120,7 +122,12 @@ fun GlassNavBar(
     // Held for the same reason [tabs] is. The glass factory below closes over
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
     // lambda, which the tab bar sees as a changed argument and recomposes on.
-    val pillShape = remember { RoundedCornerShape(percent = 50) }
+    // The bar's own corner. The look leaves it a full pill; a corner setting can
+    // square it off, and nothing else about the bar changes.
+    val barCorner = LocalBarCorner.current
+    val pillShape = remember(barCorner) {
+        if (barCorner >= BarPill) RoundedCornerShape(percent = 50) else RoundedCornerShape(barCorner)
+    }
     val contentColor = glassContentColor()
     // Selected takes the theme accent, unselected the muted ink: the same pair
     // the plain bar draws, so the two bars read as one app.

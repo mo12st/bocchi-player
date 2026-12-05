@@ -1681,6 +1681,17 @@
     <string name="update_ready_hint">اتنزّل واتأكدنا منه. أندرويد هيطلب منك تأكيد التثبيت.</string>
     <string name="update_no_apk">الإصدار ده مفيهوش APK لجهازك. اضغط لفتح صفحة الإصدار.</string>
     <string name="spotify_no_match">معرفتش ألاقي ده على YouTube Music.</string>
+    <string name="look_corners">الحواف</string>
+    <string name="look_labels">عناوين الأقسام</string>
+    <string name="look_heading">حجم العناوين</string>
+    <string name="look_theme">الطابع</string>
+    <string name="look_small">صغيرة</string>
+    <string name="look_medium">متوسطة</string>
+    <string name="look_large">كبيرة</string>
+    <string name="look_caps">أحرف كبيرة</string>
+    <string name="look_normal">عادية</string>
+    <string name="look_smaller">أصغر</string>
+    <string name="look_larger">أكبر</string>
     <string name="app_theme">الطابع</string>
     <string name="app_theme_classic">كلاسيكي</string>
     <string name="app_theme_paper">ورقي</string>

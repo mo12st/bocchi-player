@@ -29,6 +29,11 @@ class ThemeLook(
     val surface: Color? = null,
     val surfaceVariant: Color? = null,
     val onBackground: Color? = null,
+    /**
+     * Text on a card. Separate from [onBackground] because Poster puts a black
+     * card on a paper page: the page's text is black and the card's is not.
+     */
+    val onSurface: Color? = null,
     val onSurfaceVariant: Color? = null,
     val outline: Color? = null,
     val cardRadius: Dp = 12.dp,
@@ -113,7 +118,8 @@ fun lookFor(theme: AppTheme): ThemeLook = when (theme) {
         surface = Color(0xFF111111),
         surfaceVariant = Color(0xFF111111),
         onBackground = Color(0xFF111111),
-        onSurfaceVariant = Color(0xFF6E6E6A),
+        onSurface = Color(0xFFF5F5F2),
+        onSurfaceVariant = Color(0xFFB9B9B2),
         outline = Color(0xFF111111),
         cardRadius = 2.dp,
         sectionLabelCaps = true,
@@ -131,7 +137,7 @@ fun lookScheme(base: ColorScheme, look: ThemeLook): ColorScheme {
         surface = look.surface ?: base.surface,
         surfaceVariant = look.surfaceVariant ?: base.surfaceVariant,
         onBackground = look.onBackground ?: base.onBackground,
-        onSurface = look.onBackground ?: base.onSurface,
+        onSurface = look.onSurface ?: look.onBackground ?: base.onSurface,
         onSurfaceVariant = look.onSurfaceVariant ?: base.onSurfaceVariant,
         outline = look.outline ?: base.outline,
     )

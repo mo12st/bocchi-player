@@ -166,6 +166,10 @@ import kotlinx.coroutines.withContext
 import com.bocchi.player.data.model.durationMillis
 import com.bocchi.player.data.scrobbling.LastFM
 import com.bocchi.player.data.settings.AppSettings
+import com.bocchi.player.data.settings.AppTheme
+import com.bocchi.player.data.settings.LookCorners
+import com.bocchi.player.data.settings.LookLabels
+import com.bocchi.player.data.settings.LookTypeScale
 import com.bocchi.player.data.settings.BitPerfectMode
 import com.bocchi.player.ui.AddonBlockedAlert
 import com.bocchi.player.data.settings.LibrarySort
@@ -438,6 +442,27 @@ internal fun inPageOrder(shown: List<String>, page: List<String>): Boolean {
 
 
 class MainActivity : AppCompatActivity() {
+    /**
+     * Applies the look a screenshot run asked for, from the launch intent. Debug
+     * only: it exists so `ci/shots.sh` can set a look and shoot it, and so a
+     * theme can be photographed without a script tapping through Settings.
+     */
+    private fun consumeLookExtras(intent: android.content.Intent?) {
+        intent ?: return
+        intent.getStringExtra("bocchi_look")?.let { name ->
+            runCatching { AppTheme.valueOf(name) }.getOrNull()?.let(AppSettings::setAppTheme)
+        }
+        intent.getStringExtra("bocchi_corners")?.let { name ->
+            runCatching { LookCorners.valueOf(name) }.getOrNull()?.let(AppSettings::setLookCorners)
+        }
+        intent.getStringExtra("bocchi_labels")?.let { name ->
+            runCatching { LookLabels.valueOf(name) }.getOrNull()?.let(AppSettings::setLookLabels)
+        }
+        intent.getStringExtra("bocchi_heading")?.let { name ->
+            runCatching { LookTypeScale.valueOf(name) }.getOrNull()?.let(AppSettings::setLookTypeScale)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -447,11 +472,19 @@ class MainActivity : AppCompatActivity() {
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
+        // Screenshot runs only: the debug build can be told which look, corners,
+        // label case and heading size to open with, so CI can photograph the same
+        // screen in each one without driving the settings sheet. A release build
+        // ignores the extras entirely.
+        if (BuildConfig.DEBUG) consumeLookExtras(intent)
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
             val colorTheme by AppSettings.colorTheme.collectAsStateWithLifecycle()
             val appTheme by AppSettings.appTheme.collectAsStateWithLifecycle()
+            val lookCorners by AppSettings.lookCorners.collectAsStateWithLifecycle()
+            val lookLabels by AppSettings.lookLabels.collectAsStateWithLifecycle()
+            val lookTypeScale by AppSettings.lookTypeScale.collectAsStateWithLifecycle()
             val customHue by AppSettings.customHue.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
@@ -472,6 +505,9 @@ class MainActivity : AppCompatActivity() {
                 colorTheme = colorTheme,
                 customHue = customHue,
                 appTheme = appTheme,
+                lookCorners = lookCorners,
+                lookLabels = lookLabels,
+                lookTypeScale = lookTypeScale,
             ) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for Bocchi, is a page that

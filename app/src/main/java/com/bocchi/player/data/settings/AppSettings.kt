@@ -148,6 +148,19 @@ enum class ColorTheme { BOCCHI, CLASSIC, AMOLED, OCEAN, FOREST, ROSE, SUNSET, SP
 enum class AppTheme { CLASSIC, PAPER, GLASS, POSTER }
 
 /**
+ * How round the cards and the bar are, on top of what the look asks for.
+ * [THEME] leaves the look in charge, so a look's own corner radius still shows;
+ * the rest override it without changing anything else about the look.
+ */
+enum class LookCorners { THEME, SMALL, MEDIUM, LARGE }
+
+/** Section labels: [THEME] follows the look, [CAPS] sets them in spaced capitals, [NORMAL] in sentence case. */
+enum class LookLabels { THEME, CAPS, NORMAL }
+
+/** Section heading size, relative to the look's own: [THEME] follows the look. */
+enum class LookTypeScale { THEME, SMALLER, LARGER }
+
+/**
  * How the app's SF Pro Display is set. [DEFAULT] draws each weight one cut
  * lighter and spaces it to Apple Music's own screens; [LEGACY] is the cut the
  * app shipped with before that, every weight its own and spaced tight.
@@ -482,6 +495,10 @@ object AppSettings {
 
     /** The look, on top of [colorTheme]'s palette. Classic is the app as it was. */
     val appTheme = MutableStateFlow(AppTheme.CLASSIC)
+    /** Corners, label case and heading size on top of [appTheme]; THEME leaves the look in charge. */
+    val lookCorners = MutableStateFlow(LookCorners.THEME)
+    val lookLabels = MutableStateFlow(LookLabels.THEME)
+    val lookTypeScale = MutableStateFlow(LookTypeScale.THEME)
     /**
      * Which home-screen icon the user picked. A mirror of the enabled
      * launcher alias — see [AppIcon] — kept here so the settings row can
@@ -1189,6 +1206,15 @@ object AppSettings {
         appTheme.value = runCatching {
             AppTheme.valueOf(prefs.getString(KEY_APP_THEME, null) ?: AppTheme.CLASSIC.name)
         }.getOrDefault(AppTheme.CLASSIC)
+        lookCorners.value = runCatching {
+            LookCorners.valueOf(prefs.getString(KEY_LOOK_CORNERS, null) ?: LookCorners.THEME.name)
+        }.getOrDefault(LookCorners.THEME)
+        lookLabels.value = runCatching {
+            LookLabels.valueOf(prefs.getString(KEY_LOOK_LABELS, null) ?: LookLabels.THEME.name)
+        }.getOrDefault(LookLabels.THEME)
+        lookTypeScale.value = runCatching {
+            LookTypeScale.valueOf(prefs.getString(KEY_LOOK_TYPE_SCALE, null) ?: LookTypeScale.THEME.name)
+        }.getOrDefault(LookTypeScale.THEME)
         customHue.value = prefs.getFloat(KEY_CUSTOM_HUE, 265f).coerceIn(0f, 360f)
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
@@ -1671,6 +1697,21 @@ object AppSettings {
     fun setAppTheme(value: AppTheme) {
         appTheme.value = value
         prefs.edit().putString(KEY_APP_THEME, value.name).apply()
+    }
+
+    fun setLookCorners(value: LookCorners) {
+        lookCorners.value = value
+        prefs.edit().putString(KEY_LOOK_CORNERS, value.name).apply()
+    }
+
+    fun setLookLabels(value: LookLabels) {
+        lookLabels.value = value
+        prefs.edit().putString(KEY_LOOK_LABELS, value.name).apply()
+    }
+
+    fun setLookTypeScale(value: LookTypeScale) {
+        lookTypeScale.value = value
+        prefs.edit().putString(KEY_LOOK_TYPE_SCALE, value.name).apply()
     }
 
     fun setColorTheme(value: ColorTheme) {
@@ -2651,6 +2692,9 @@ object AppSettings {
     private const val KEY_THEME = "theme_mode"
     private const val KEY_COLOR_THEME = "color_theme"
     private const val KEY_APP_THEME = "app_theme"
+    private const val KEY_LOOK_CORNERS = "look_corners"
+    private const val KEY_LOOK_LABELS = "look_labels"
+    private const val KEY_LOOK_TYPE_SCALE = "look_type_scale"
     private const val KEY_CUSTOM_HUE = "custom_hue"
     private const val KEY_APP_FONT = "app_font"
     private const val KEY_AUTOPLAY = "autoplay"

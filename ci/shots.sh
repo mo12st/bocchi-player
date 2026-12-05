@@ -457,6 +457,35 @@ adb shell "cmd locale set-app-locales $P --locales en-US" || true
 sleep 2
 
 # ---------------------------------------------------------------------------
+# The looks, side by side: the same Home screen in each one, English and
+# Arabic. The look is passed as a debug launch extra rather than tapped out in
+# Settings, so each shot is the same screen with one thing changed.
+# ---------------------------------------------------------------------------
+for look in CLASSIC PAPER GLASS POSTER; do
+  for loc in en-US ar-EG; do
+    adb shell "cmd locale set-app-locales $P --locales $loc" || true
+    adb shell am force-stop $P
+    adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_look $look || true
+    sleep 20
+    if [ "$loc" = "ar-EG" ]; then
+      adb exec-out screencap -p > shots/07_look_${look}_ar.png
+    else
+      adb exec-out screencap -p > shots/07_look_${look}_en.png
+    fi
+  done
+done
+# The three look settings, all applied at once over Classic, so the shot shows
+# they reach the screen: big corners, sentence-case labels, larger headings.
+adb shell "cmd locale set-app-locales $P --locales en-US" || true
+adb shell am force-stop $P
+adb shell am start -n $P/com.bocchi.player.MainActivity --es bocchi_look CLASSIC --es bocchi_corners LARGE --es bocchi_labels NORMAL --es bocchi_heading LARGER || true
+sleep 20
+adb exec-out screencap -p > shots/07_look_classic_custom_en.png
+adb shell am force-stop $P
+adb shell am start -n $P/com.bocchi.player.MainActivity || true
+sleep 12
+
+# ---------------------------------------------------------------------------
 # Airplane mode: the whole app has to work with no connection at all.
 # Launch, browse the local library, play, open Now Playing, open lyrics.
 # English again, so the controls can be found by their labels.

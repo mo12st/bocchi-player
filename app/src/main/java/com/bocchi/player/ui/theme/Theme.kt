@@ -15,10 +15,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import com.bocchi.player.data.settings.AppTheme
+import com.bocchi.player.data.settings.LookCorners
+import com.bocchi.player.data.settings.LookLabels
+import com.bocchi.player.data.settings.LookTypeScale
 import com.bocchi.player.ui.theme.LocalCardRadius
 import com.bocchi.player.ui.theme.LocalHeadingScale
 import com.bocchi.player.ui.theme.LocalHeadingWeight
 import com.bocchi.player.ui.theme.LocalSectionLabelCaps
+import com.bocchi.player.ui.theme.LocalBarCorner
+import com.bocchi.player.ui.theme.BarPill
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -334,6 +339,9 @@ fun BocchiTheme(
     colorTheme: ColorTheme = ColorTheme.BOCCHI,
     customHue: Float = 265f,
     appTheme: AppTheme = AppTheme.CLASSIC,
+    lookCorners: LookCorners = LookCorners.THEME,
+    lookLabels: LookLabels = LookLabels.THEME,
+    lookTypeScale: LookTypeScale = LookTypeScale.THEME,
     content: @Composable () -> Unit,
 ) {
     val look = remember(appTheme) { lookFor(appTheme) }
@@ -343,10 +351,44 @@ fun BocchiTheme(
     val scheme = remember(dark, colorTheme, customHue, appTheme) {
         lookScheme(colorSchemeFor(colorTheme, dark, customHue), look)
     }
+    // The look decides these three; a setting on top of it can override any of
+    // them without changing anything else the look does, which is why they are
+    // resolved here rather than inside the look.
+    val cardRadius = remember(look, lookCorners) {
+        when (lookCorners) {
+            LookCorners.THEME -> look.cardRadius
+            LookCorners.SMALL -> 6.dp
+            LookCorners.MEDIUM -> 12.dp
+            LookCorners.LARGE -> 22.dp
+        }
+    }
+    val barCorner = remember(lookCorners) {
+        when (lookCorners) {
+            LookCorners.THEME -> BarPill
+            LookCorners.SMALL -> 14.dp
+            LookCorners.MEDIUM -> 22.dp
+            LookCorners.LARGE -> 32.dp
+        }
+    }
+    val labelCaps = remember(look, lookLabels) {
+        when (lookLabels) {
+            LookLabels.THEME -> look.sectionLabelCaps
+            LookLabels.CAPS -> true
+            LookLabels.NORMAL -> false
+        }
+    }
+    val headingScale = remember(look, lookTypeScale) {
+        look.headingScale * when (lookTypeScale) {
+            LookTypeScale.THEME -> 1f
+            LookTypeScale.SMALLER -> 0.88f
+            LookTypeScale.LARGER -> 1.14f
+        }
+    }
     CompositionLocalProvider(
-        LocalCardRadius provides look.cardRadius,
-        LocalSectionLabelCaps provides look.sectionLabelCaps,
-        LocalHeadingScale provides look.headingScale,
+        LocalCardRadius provides cardRadius,
+        LocalBarCorner provides barCorner,
+        LocalSectionLabelCaps provides labelCaps,
+        LocalHeadingScale provides headingScale,
         LocalHeadingWeight provides look.headingWeight,
     ) {
         MaterialTheme(

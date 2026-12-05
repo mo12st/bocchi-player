@@ -21,3 +21,12 @@ val LocalSectionLabelCaps = staticCompositionLocalOf { true }
 val LocalHeadingScale = staticCompositionLocalOf { 1f }
 
 val LocalHeadingWeight = staticCompositionLocalOf { FontWeight.SemiBold }
+
+/** The value [LocalBarCorner] holds when the bar should be a full pill. */
+val BarPill = 999.dp
+
+/**
+ * How round the bar's own corners are. [BarPill] means the full pill the bar
+ * ships as, so a look that does not ask for anything else keeps it.
+ */
+val LocalBarCorner = staticCompositionLocalOf { BarPill }

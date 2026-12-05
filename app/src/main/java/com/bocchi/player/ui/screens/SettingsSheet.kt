@@ -162,6 +162,9 @@ import com.bocchi.player.data.NerdStats
 import com.bocchi.player.data.scrobbling.LastFM
 import com.bocchi.player.data.listentogether.ListenTogether
 import com.bocchi.player.data.settings.AppSettings
+import com.bocchi.player.data.settings.LookCorners
+import com.bocchi.player.data.settings.LookLabels
+import com.bocchi.player.data.settings.LookTypeScale
 import com.bocchi.player.data.settings.AppTheme
 import com.bocchi.player.data.settings.OutputPcmMode
 import com.bocchi.player.data.settings.BitPerfectMode
@@ -283,6 +286,9 @@ fun SettingsScreen(
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
     val appTheme by AppSettings.appTheme.collectAsStateWithLifecycle()
+    val lookCorners by AppSettings.lookCorners.collectAsStateWithLifecycle()
+    val lookLabels by AppSettings.lookLabels.collectAsStateWithLifecycle()
+    val lookTypeScale by AppSettings.lookTypeScale.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
@@ -1229,6 +1235,39 @@ fun SettingsScreen(
                     options = SHIPPED_THEMES.map { it.localizedLabel() },
                     selectedIndex = SHIPPED_THEMES.indexOf(appTheme).coerceAtLeast(0),
                     onSelect = { AppSettings.setAppTheme(SHIPPED_THEMES[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            // Three settings on top of the look. Each starts on "Theme", which
+            // is whatever the look asks for, so nothing moves until one is
+            // touched; each is read live by the theme, so none needs a restart.
+            val cornersTitle = stringResource(R.string.look_corners)
+            row(cornersTitle, "corner", "corners", "radius", "round", "cards", "bar") {
+                SettingsRow(icon = SfIcons.Appearance, title = cornersTitle)
+                SegmentedControl(
+                    options = LookCorners.entries.map { it.localizedLabel() },
+                    selectedIndex = LookCorners.entries.indexOf(lookCorners),
+                    onSelect = { AppSettings.setLookCorners(LookCorners.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val labelsTitle = stringResource(R.string.look_labels)
+            row(labelsTitle, "labels", "caps", "capitals", "section", "case") {
+                SettingsRow(icon = SfIcons.Font, title = labelsTitle)
+                SegmentedControl(
+                    options = LookLabels.entries.map { it.localizedLabel() },
+                    selectedIndex = LookLabels.entries.indexOf(lookLabels),
+                    onSelect = { AppSettings.setLookLabels(LookLabels.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val headingTitle = stringResource(R.string.look_heading)
+            row(headingTitle, "heading", "headings", "size", "text") {
+                SettingsRow(icon = SfIcons.Font, title = headingTitle)
+                SegmentedControl(
+                    options = LookTypeScale.entries.map { it.localizedLabel() },
+                    selectedIndex = LookTypeScale.entries.indexOf(lookTypeScale),
+                    onSelect = { AppSettings.setLookTypeScale(LookTypeScale.entries[it]) },
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
@@ -2314,7 +2353,7 @@ private fun DownloadQuality.localizedLabel(): String = stringResource(
 
 @Composable
 /** The looks that are built and ready to offer, in the order they are shown. */
-private val SHIPPED_THEMES = listOf(AppTheme.CLASSIC, AppTheme.PAPER)
+private val SHIPPED_THEMES = listOf(AppTheme.CLASSIC, AppTheme.PAPER, AppTheme.GLASS, AppTheme.POSTER)
 
 @Composable
 private fun AppTheme.localizedLabel(): String = stringResource(
@@ -2323,6 +2362,34 @@ private fun AppTheme.localizedLabel(): String = stringResource(
         AppTheme.PAPER -> R.string.app_theme_paper
         AppTheme.GLASS -> R.string.app_theme_glass
         AppTheme.POSTER -> R.string.app_theme_poster
+    },
+)
+
+@Composable
+private fun LookCorners.localizedLabel(): String = stringResource(
+    when (this) {
+        LookCorners.THEME -> R.string.look_theme
+        LookCorners.SMALL -> R.string.look_small
+        LookCorners.MEDIUM -> R.string.look_medium
+        LookCorners.LARGE -> R.string.look_large
+    },
+)
+
+@Composable
+private fun LookLabels.localizedLabel(): String = stringResource(
+    when (this) {
+        LookLabels.THEME -> R.string.look_theme
+        LookLabels.CAPS -> R.string.look_caps
+        LookLabels.NORMAL -> R.string.look_normal
+    },
+)
+
+@Composable
+private fun LookTypeScale.localizedLabel(): String = stringResource(
+    when (this) {
+        LookTypeScale.THEME -> R.string.look_theme
+        LookTypeScale.SMALLER -> R.string.look_smaller
+        LookTypeScale.LARGER -> R.string.look_larger
     },
 )
 

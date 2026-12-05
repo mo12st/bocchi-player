@@ -152,7 +152,7 @@ fun SpotifyLibraryScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = PAGE_GUTTER, vertical = 6.dp),
+                            .padding(horizontal = PAGE_GUTTER, vertical = 9.dp),
                         horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
                     ) {
                         row.forEach { playlist ->
@@ -176,7 +176,6 @@ fun SpotifyLibraryScreen(
                     }
                 }
             }
-            item(key = "bottom") { Spacer(Modifier.height(contentPadding.calculateBottomPadding() + 16.dp)) }
         }
     }
 }

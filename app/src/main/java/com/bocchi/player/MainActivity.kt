@@ -72,6 +72,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
@@ -377,6 +378,7 @@ import com.bocchi.player.ui.screens.HomeScreen
 import com.bocchi.player.ui.screens.MixesScreen
 import com.bocchi.player.ui.screens.LibraryGridPage
 import com.bocchi.player.ui.screens.LibraryScreen
+import com.bocchi.player.ui.screens.LibraryLink
 import com.bocchi.player.ui.screens.MoodGenrePlaylistsScreen
 import com.bocchi.player.ui.screens.SearchScreen
 import com.bocchi.player.data.settings.SongSort
@@ -4018,7 +4020,22 @@ private fun BocchiApp(
                                         onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
                                         pullState = libraryPull,
                                         contentPadding = listPadding,
-                                        links = emptyList(),
+                                        // The song list itself is a list, not a
+                                        // shelf, so it keeps the folder row the
+                                        // account library uses for the same job:
+                                        // one tap to every track on the device.
+                                        links = listOf(
+                                            LibraryLink(
+                                                item = ShelfItem(
+                                                    title = context.getString(R.string.local_music),
+                                                    subtitle = context.getString(R.string.audio_files_on_device),
+                                                    thumbnailUrl = null,
+                                                    videoId = null,
+                                                    browseId = "local:all",
+                                                ),
+                                                icon = Icons.Rounded.Folder,
+                                            ),
+                                        ),
                                         deviceItems = emptyList(),
                                         extraShelves = mixedShelves,
                                         onExtraItemClick = onLibraryItemClick,

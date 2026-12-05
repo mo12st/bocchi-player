@@ -311,4 +311,7 @@
     <string name="queue_selection_remove">شيل</string>
     <string name="queue_add_all_to_playlist">ضيف الكل لقائمة</string>
     <string name="top_result">أفضل نتيجة</string>
+    <string name="search_spotify_hint">دوّر على Spotify</string>
+    <string name="search_spotify_empty">اكتب اسم عشان تدوّر على Spotify.</string>
+    <string name="search_spotify_no_results">مفيش حاجة على Spotify لـ \"%1$s\".</string>
 </resources>

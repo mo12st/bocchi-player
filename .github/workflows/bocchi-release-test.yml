@@ -1,5 +1,7 @@
 name: Bocchi release-mode test build
 on:
+  push:
+    branches: [bocchi-build]
   workflow_dispatch:
 jobs:
   build:

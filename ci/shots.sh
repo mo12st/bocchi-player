@@ -130,6 +130,26 @@ back_to_tabs() {
   return 0
 }
 
+# Captures a shot only when the page that is supposed to be on screen really is
+# on screen. A tap that misses leaves the previous page up, and that picture
+# then reads as if it showed the feature: the 0.1.43 run shipped a launcher and
+# a SystemUI panel as "now playing" and "sound sheet". $1 = file, $2 = text
+# only that page carries, $3 = optional command to retry the navigation with.
+shot_expect() {
+  local out="$1" want="$2" retry="${3:-}" i
+  for i in 1 2 3; do
+    if dump_ui /tmp/ui_expect.xml && grep -qF "$want" /tmp/ui_expect.xml; then
+      adb exec-out screencap -p > "$out"
+      echo "ok   $out  [$want]" >> shots/shot_check.txt
+      return 0
+    fi
+    [ -n "$retry" ] && eval "$retry"
+    sleep 4
+  done
+  echo "MISS $out  wanted [$want] not on screen" >> shots/shot_check.txt
+  return 1
+}
+
 # Waits for the media session to report PLAYING, then says so. A tap that lands
 # and a tap that misses look identical in a screenshot, so the session state is
 # the test, not the picture.
@@ -303,7 +323,7 @@ for i in $(seq 1 12); do
 done
 echo "home_up=$HOME_UP" > shots/home_reached.txt
 sleep 4
-adb exec-out screencap -p > shots/02_home.png
+shot_expect shots/02_home.png "Your music, on your phone"
 adb shell uiautomator dump /sdcard/ui2a.xml; adb pull /sdcard/ui2a.xml shots/ui2a.xml || true
 
 # The Library tab while the catalogue is the phone's own files: this is the page
@@ -312,7 +332,7 @@ adb shell uiautomator dump /sdcard/ui2a.xml; adb pull /sdcard/ui2a.xml shots/ui2
 # on another source lands on a sign-in page instead.
 tap_text "Library" || true
 sleep 6
-adb exec-out screencap -p > shots/02_local_library.png
+shot_expect shots/02_local_library.png "Albums" 'tap_text "Library"'
 dump_ui shots/ui_local_library.xml || true
 tap_text "Home" || true
 sleep 4
@@ -327,13 +347,13 @@ adb shell uiautomator dump /sdcard/ui2.xml; adb pull /sdcard/ui2.xml shots/ui2.x
 # page. Tapping a fraction of the height used to land on the tab bar instead.
 tap_mini_player "Afterglow" || true
 sleep 8
-adb exec-out screencap -p > shots/05_now_playing.png
+shot_expect shots/05_now_playing.png "Playing from" 'tap_mini_player "Afterglow"'
 adb shell uiautomator dump /sdcard/ui3.xml; adb pull /sdcard/ui3.xml shots/ui3.xml || true
 
 # Lyrics: the control's description is the lyrics label itself.
 tap_text "Lyrics" || true
 sleep 8
-adb exec-out screencap -p > shots/06_lyrics.png
+shot_expect shots/06_lyrics.png "Translate" 'tap_text "Lyrics"'
 adb shell uiautomator dump /sdcard/ui_lyrics.xml; adb pull /sdcard/ui_lyrics.xml shots/ui_lyrics.xml || true
 # Which branch the lyrics screen took: the file's own words, a source, or
 # nothing at all. The reader logs the uri it could not read, so a screen that
@@ -353,7 +373,7 @@ adb shell input keyevent 4
 sleep 2
 tap_text "Sound" || true
 sleep 4
-adb exec-out screencap -p > shots/08_sound_sheet.png
+shot_expect shots/08_sound_sheet.png "8D audio" 'tap_text "Sound"'
 adb shell uiautomator dump /sdcard/ui5.xml; adb pull /sdcard/ui5.xml shots/ui_sound_sheet.xml || true
 adb shell input keyevent 4
 sleep 2
@@ -386,13 +406,13 @@ adb logcat -d | grep -E "FATAL|Process com.bocchi|has died|lowmemorykiller|Killi
 # works in either locale.
 adb shell "cmd locale set-app-locales $P --locales ar-EG" || adb shell "settings put system system_locales ar-EG" || true
 adb shell am force-stop $P; adb shell am start -n $P/com.bocchi.player.MainActivity; sleep 22
-adb exec-out screencap -p > shots/04_arabic_home.png
+shot_expect shots/04_arabic_home.png "موسيقتك" 'adb shell am start -n $P/com.bocchi.player.MainActivity; sleep 15'
 adb shell uiautomator dump /sdcard/ui_ar.xml; adb pull /sdcard/ui_ar.xml shots/ui_arabic_home.xml || true
 # The Local library in Arabic: the strip's letters and its side in a right to
 # left layout are the point of this one.
 tap_text "المكتبة" || tap_text "Library" || true
 sleep 6
-adb exec-out screencap -p > shots/04f_arabic_library.png
+shot_expect shots/04f_arabic_library.png "الألبومات" 'tap_text "المكتبة"'
 tap_text "الرئيسية" || tap_text "Home" || true
 sleep 4
 tap_mini_player "Afterglow" || true

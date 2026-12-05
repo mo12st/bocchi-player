@@ -99,8 +99,61 @@ object HrtfBank {
             }
             directions += Direction(elevation, azimuth, left, right)
         }
-        Bank(sampleRate, taps, onset, directions)
+        Bank(sampleRate, taps, onset, normalized(directions, taps))
     }.getOrNull()
+
+    /**
+     * One polarity, one loudness, for every direction in the set.
+     *
+     * Two things in the measurements as shipped were wrong for the engine that
+     * blends them. Their polarity was not consistent — 98 of the 168 directions
+     * had their first arrival negative — so blending two neighbouring
+     * directions could partly cancel instead of crossfading, which is heard as
+     * a hollow dip in the image as the source passes. And their total energy
+     * varied by 7.5 dB from direction to direction, so the loudness of the
+     * effect swung with the movement rather than only its position.
+     *
+     * Flipping each response to a positive first arrival fixes the first, and
+     * scaling each *pair* to unit energy fixes the second while leaving the
+     * left/right balance — the interaural level difference, which is the cue
+     * that tells you where the sound is — exactly as measured.
+     */
+    private fun normalized(directions: List<Direction>, taps: Int): List<Direction> =
+        directions.map { direction ->
+            val left = direction.left
+            val right = direction.right
+            var index = 0
+            var peak = 0f
+            var inLeft = true
+            for (i in 0 until taps) {
+                val magnitude = kotlin.math.abs(left[i])
+                if (magnitude > peak) {
+                    peak = magnitude
+                    index = i
+                    inLeft = true
+                }
+            }
+            for (i in 0 until taps) {
+                val magnitude = kotlin.math.abs(right[i])
+                if (magnitude > peak) {
+                    peak = magnitude
+                    index = i
+                    inLeft = false
+                }
+            }
+            val sign = if ((if (inLeft) left[index] else right[index]) >= 0f) 1f else -1f
+            var energy = 0.0
+            for (i in 0 until taps) {
+                energy += left[i] * left[i] + right[i] * right[i]
+            }
+            val scale = if (energy > 0.0) (sign / kotlin.math.sqrt(energy)).toFloat() else 0f
+            Direction(
+                direction.elevation,
+                direction.azimuth,
+                FloatArray(taps) { left[it] * scale },
+                FloatArray(taps) { right[it] * scale },
+            )
+        }
 
     private fun readShort(bytes: ByteArray, at: Int): Int =
         ((bytes[at].toInt() and 0xFF) or (bytes[at + 1].toInt() shl 8)).let {

@@ -2,7 +2,9 @@ package com.bocchi.player.playback.audio
 
 import com.bocchi.player.data.model.EightD
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -64,6 +66,14 @@ class HrtfEngine(
 
     private var lowLeft = 0f
     private var lowRight = 0f
+
+    /** Low-shelf state: gives back the bass the head responses take away. */
+    private var shelfLeft = 0f
+    private var shelfRight = 0f
+
+    /** Peak trim, so the chain's own limiter is not asked to do this stage's work. */
+    private var limiterGain = 1f
+
     private var time = 0L
 
     // Per-mode room and distance, read once per block rather than per sample.
@@ -72,6 +82,10 @@ class HrtfEngine(
     private val dryGain: Float
     private val distanceTone: Float
     private val sideGain: Float
+    private val makeup: Float
+    private val shelfAlpha: Float
+    private val shelfGain: Float
+    private val limiterRelease: Float
 
     init {
         // A small, damped room: four combs at mutually prime lengths, two
@@ -80,23 +94,42 @@ class HrtfEngine(
         val base = floatArrayOf(0.0191f, 0.0237f, 0.0293f, 0.0341f)
         val scale = 1.0f
         fun length(seconds: Float, extra: Int) = max(8, (seconds * scale * sampleRate).toInt() + extra)
+        // Tuned against measurements of the whole engine (see the notes on
+        // this file): the distance lowpass was dulling everything above 4 kHz
+        // in Behind and Outside, the room was washing out the mids, and the
+        // side channel was being thrown away almost entirely — which is what
+        // made 8D sound thin next to Off.
         when (mode) {
             EightD.EAR -> {
-                roomWet = 0.05f; roomFeedback = 0.62f; dryGain = 1f; distanceTone = 1f; sideGain = 0.16f
+                roomWet = 0.03f; roomFeedback = 0.62f; dryGain = 1f; distanceTone = 1f; sideGain = 0.35f
             }
             EightD.BEHIND -> {
-                roomWet = 0.24f; roomFeedback = 0.84f; dryGain = 0.94f; distanceTone = 0.42f; sideGain = 0.1f
+                roomWet = 0.16f; roomFeedback = 0.84f; dryGain = 1f; distanceTone = 0.7f; sideGain = 0.3f
             }
             EightD.OUTSIDE -> {
-                roomWet = 0.2f; roomFeedback = 0.82f; dryGain = 0.9f; distanceTone = 0.5f; sideGain = 0.12f
+                roomWet = 0.14f; roomFeedback = 0.82f; dryGain = 1f; distanceTone = 0.75f; sideGain = 0.3f
             }
             EightD.SURROUND -> {
-                roomWet = 0.18f; roomFeedback = 0.8f; dryGain = 1f; distanceTone = 0.9f; sideGain = 0.22f
+                roomWet = 0.14f; roomFeedback = 0.8f; dryGain = 1f; distanceTone = 0.9f; sideGain = 0.4f
             }
             else -> {
-                roomWet = 0.15f; roomFeedback = 0.78f; dryGain = 1f; distanceTone = 0.85f; sideGain = 0.14f
+                roomWet = 0.12f; roomFeedback = 0.78f; dryGain = 1f; distanceTone = 0.85f; sideGain = 0.36f
             }
         }
+        // Each mode loses a different amount of level against Off — Behind the
+        // most, because the head shadows both ears from behind. These bring
+        // them back to within about 2 dB of the untouched signal.
+        makeup = when (mode) {
+            EightD.OUTSIDE -> 1.33f
+            EightD.BEHIND -> 1.68f
+            EightD.SURROUND, EightD.ARC, EightD.FIGURE_EIGHT, EightD.DRIFT -> 1.12f
+            else -> 1f
+        }
+        // The measured responses are diffuse-field-ish and lose their bottom
+        // octave through the head; this puts it back.
+        shelfAlpha = (1.0 - kotlin.math.exp(-2.0 * PI * 200.0 / sampleRate)).toFloat()
+        shelfGain = 0.78f
+        limiterRelease = (1.0 - kotlin.math.exp(-1.0 / (0.12 * sampleRate))).toFloat()
         val damping = 0.28f
         combsLeft = Array(4) { Comb(length(base[it], 0), roomFeedback, damping) }
         combsRight = Array(4) { Comb(length(base[it], 29), roomFeedback, damping) }
@@ -170,6 +203,23 @@ class HrtfEngine(
                 outRight += rightRoom * roomWet
             }
 
+            // Bass the head responses and the distance filter took away.
+            shelfLeft += (outLeft - shelfLeft) * shelfAlpha
+            shelfRight += (outRight - shelfRight) * shelfAlpha
+            outLeft = (outLeft + shelfLeft * shelfGain) * makeup
+            outRight = (outRight + shelfRight * shelfGain) * makeup
+
+            // A soft knee on the peaks the responses make, so the chain's
+            // limiter — instant attack, shared with the dry path — stops
+            // pumping on 8D the moment the mode is switched on.
+            val peak = max(abs(outLeft), abs(outRight))
+            val wanted = if (peak <= LIMIT_KNEE) 1f
+            else (LIMIT_KNEE / peak).pow(1f - 1f / LIMIT_RATIO)
+            limiterGain = if (wanted < limiterGain) wanted
+            else limiterGain + (wanted - limiterGain) * limiterRelease
+            outLeft *= limiterGain
+            outRight *= limiterGain
+
             samples[2 * frame] = if (outLeft.isFinite()) outLeft else 0f
             samples[2 * frame + 1] = if (outRight.isFinite()) outRight else 0f
         }
@@ -192,6 +242,8 @@ class HrtfEngine(
                     elevation = (4.0 * sin(2.0 * PI * seconds / 17.0)).toFloat()
                 }
                 // A full circle, one turn every eight seconds, at ear height.
+                // (The eight-second figure is what the 45 degrees a second
+                // below works out to once the clock advances properly.)
                 EightD.AROUND -> {
                     azimuth = ((seconds * 45.0) % 360.0).toFloat()
                     elevation = 0f
@@ -205,7 +257,21 @@ class HrtfEngine(
                 // Hard between the ears, fast, which is the effect people know
                 // from the old build and still ask for.
                 EightD.EAR -> {
-                    azimuth = if (((seconds / 2.0).toInt()) % 2 == 0) 90f else 270f
+                    // The same two-second ping-pong, but the move from one ear
+                    // to the other is a 150 ms sweep. A step change swaps the
+                    // whole response pair between one update and the next,
+                    // which is heard as a click twice a second.
+                    val half = 2.0
+                    val ramp = 0.15
+                    val here = if (((seconds / half).toInt()) % 2 == 0) 90.0 else 270.0
+                    val there = if (here == 90.0) 270.0 else 90.0
+                    val at = seconds % half
+                    azimuth = if (at > half - ramp) {
+                        val f = (at - (half - ramp)) / ramp
+                        (here + (there - here) * (0.5 - 0.5 * cos(PI * f))).toFloat()
+                    } else {
+                        here.toFloat()
+                    }
                     elevation = 0f
                 }
                 // Mids circling one way, the image wide, the source sweeping
@@ -234,7 +300,12 @@ class HrtfEngine(
                     elevation = (18.0 * sin(2.0 * PI * seconds / 11.7)).toFloat()
                 }
             }
-            time++
+            // One tick per response update, so the clock has to advance by the
+            // samples between updates — not by one. With `time++` every motion
+            // ran 29x slower than its own comment: Around took four minutes a
+            // turn instead of eight seconds, and Ear's ping-pong switched once
+            // a minute.
+            time += updateInterval
         }
         blendResponse()
     }
@@ -312,6 +383,9 @@ class HrtfEngine(
         preDelayIndex = 0
         lowLeft = 0f
         lowRight = 0f
+        shelfLeft = 0f
+        shelfRight = 0f
+        limiterGain = 1f
         for (comb in combsLeft) comb.reset()
         for (comb in combsRight) comb.reset()
         for (allpass in allpassLeft) allpass.reset()
@@ -319,6 +393,14 @@ class HrtfEngine(
         time = 0
         sinceUpdate = updateInterval
         updateDirection(force = true)
+    }
+
+    private companion object {
+        /** Above this the peaks start being trimmed. */
+        const val LIMIT_KNEE = 0.88f
+
+        /** How hard: 6:1, a knee rather than a brick wall. */
+        const val LIMIT_RATIO = 6f
     }
 
     /** A feedback delay whose tail loses its top end as it decays. */

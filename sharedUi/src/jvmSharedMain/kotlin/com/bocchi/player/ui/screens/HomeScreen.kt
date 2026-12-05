@@ -75,6 +75,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import coil3.compose.AsyncImage
 import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
+import coil3.request.transformations
 import com.bocchi.player.ui.graphics.artworkBarTrim
 import com.bocchi.player.data.model.CARD_ART_PX
 import com.bocchi.player.data.model.HOME_SOURCE_LOCAL

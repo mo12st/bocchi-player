@@ -157,13 +157,7 @@ fun LocalLibraryScreen(
         // bottom clearance for the mini player and tab bar, so no gap is doubled.
         LazyColumn(
             state = listState,
-            // While the letters are showing they take the strip's width off the
-            // end of every row, so the row's own three-dot button is never under
-            // the strip and cannot be tapped by accident.
-            contentPadding = PaddingValues(
-                end = if (stripShowing) 30.dp else 0.dp,
-                bottom = contentPadding.calculateBottomPadding() + 16.dp,
-            ),
+            contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding() + 16.dp),
         ) {
             // The collections first, in the same cards the account's library
             // uses, so this page reads as a library rather than a file dump:
@@ -185,14 +179,21 @@ fun LocalLibraryScreen(
                 }
             } else {
                 itemsIndexed(sorted, key = { _, song -> song.videoId }) { index, song ->
-                    SongRow(
-                        song = song,
-                        onClick = { onSongClick(sorted, index) },
-                        onLongPress = { onSongLongPress(song) },
-                        onMore = onSongMore?.let { more -> { more(song) } },
-                        isCurrent = currentSong?.videoId == song.videoId,
-                        isPlaying = isPlaying && currentSong?.videoId == song.videoId,
-                    )
+                    // While the letters are showing they take the strip's width
+                    // off the end of a song row, so the row's three-dot button
+                    // is never underneath the strip. The shelves above keep the
+                    // full width: padding the whole list cut their cards short
+                    // of the screen edge instead of letting them peek off it.
+                    Box(Modifier.padding(end = if (stripShowing) 30.dp else 0.dp)) {
+                        SongRow(
+                            song = song,
+                            onClick = { onSongClick(sorted, index) },
+                            onLongPress = { onSongLongPress(song) },
+                            onMore = onSongMore?.let { more -> { more(song) } },
+                            isCurrent = currentSong?.videoId == song.videoId,
+                            isPlaying = isPlaying && currentSong?.videoId == song.videoId,
+                        )
+                    }
                 }
             }
         }

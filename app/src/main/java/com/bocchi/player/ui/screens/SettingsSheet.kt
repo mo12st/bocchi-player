@@ -2612,6 +2612,7 @@ private fun LookTypeScale.localizedLabel(): String = stringResource(
     },
 )
 
+@Composable
 private fun ThemeMode.localizedLabel(): String = stringResource(
     when (this) {
         ThemeMode.SYSTEM -> R.string.system

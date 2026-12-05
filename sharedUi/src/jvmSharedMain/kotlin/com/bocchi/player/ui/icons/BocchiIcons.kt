@@ -106,89 +106,36 @@ object BocchiIcons {
     }
 
     /**
-     * The one solid icon in the set, and the tab bar is why.
-     *
-     * Selection here is carried by tint alone — see `GlassNavBar`, where the
-     * unselected tabs are the same glyph at 65% — so the home tab is the anchor
-     * of the bar rather than a state of it, and a filled silhouette reads as
-     * that anchor at 24dp where a four-stroke outline reads as detail.
-     *
-     * Filled *and* stroked, with the same path. The outline of a house is all
-     * corners — an apex, two shoulders, two door jambs — and stroking the fill
-     * with a round-joined pen is what rounds every one of them at once, for a
-     * geometry that stays nine straight lines. The numbers below are therefore
-     * inset by half the stroke: the pen puts back what they give up, and the
-     * door notch is drawn oversized for the same reason, since the pen closes
-     * in on it from both jambs.
+     * The four tab glyphs, one family: a single 2 dp stroke, round caps and
+     * round joins, on the 24 dp grid. Nothing is thinner than the stroke, so
+     * every one of them holds its shape at tab size, and the weight is the
+     * weight of the waves in the mark.
      */
-    val Home: ImageVector by lazy {
+    val Home: ImageVector by lazy { tabGlyph("bc_home", HOME_TAB_PATH) }
+
+    val TabExplore: ImageVector by lazy { tabGlyph("bc_tab_explore", EXPLORE_TAB_PATH) }
+
+    val TabLibrary: ImageVector by lazy { tabGlyph("bc_tab_library", LIBRARY_TAB_PATH) }
+
+    /** The dot is solid; the arcs around it are the same pen as the rest. */
+    val TabRadio: ImageVector by lazy {
         ImageVector.Builder(
-            name = "bc_home",
+            name = "bc_tab_radio",
             defaultWidth = 24.dp, defaultHeight = 24.dp,
             viewportWidth = 24f, viewportHeight = 24f,
         ).apply {
-            path(
-                fill = stroke,
+            addPath(pathData = addPathNodes(RADIO_TAB_DOT), fill = stroke)
+            addPath(
+                pathData = addPathNodes(RADIO_TAB_ARCS),
                 stroke = stroke,
-                strokeLineWidth = 1.7f,
+                strokeLineWidth = TAB_STROKE,
                 strokeLineCap = StrokeCap.Round,
                 strokeLineJoin = StrokeJoin.Round,
-            ) {
-                // Roof, flush with the walls rather than overhanging them: an
-                // eave narrower than the pen it is drawn with comes out as a
-                // blob on the corner instead of a ledge.
-                moveTo(12f, 4.05f)
-                lineTo(19.75f, 11.35f)
-                // Right wall, down to the floor
-                lineTo(19.75f, 19.65f)
-                // Door, cut up out of the bottom edge
-                lineTo(14.95f, 19.65f)
-                lineTo(14.95f, 15.6f)
-                lineTo(9.05f, 15.6f)
-                lineTo(9.05f, 19.65f)
-                // Left wall, back up to the apex
-                lineTo(4.25f, 19.65f)
-                lineTo(4.25f, 11.35f)
-                close()
-            }
+            )
         }.build()
     }
 
-    /**
-     * The phone tab bar's Explore, Library and Search glyphs: solid-weight
-     * iOS shapes rather than this file's stroked family, taken from the
-     * outlines of Flutter's cupertino_icons font (MIT) — square_grid_2x2
-     * with its four counters dropped so the squares fill solid,
-     * square_stack_fill and search.
-     *
-     * Each is the glyph laid out the way the font sets it: the 512-unit em
-     * box is the viewport, the baseline sits at the font's ascent share of
-     * it, and the advance is centred. So they keep the font's own optical
-     * size and weight against one another at any icon size.
-     */
-    val TabExplore: ImageVector by lazy {
-        fontGlyph(
-            "bc_tab_explore",
-            "M99.5 230.24Q58.5 230.24 58.5 188.24V93.24Q58.5 51.24 99.5 51.24H197.5Q238.5 51.24 238.5 93.24V188.24Q238.5 230.24 197.5 230.24Z" +
-                "M314.5 230.24Q273.5 230.24 273.5 188.24V93.24Q273.5 51.24 314.5 51.24H412.5Q453.5 51.24 453.5 93.24V188.24Q453.5 230.24 412.5 230.24Z" +
-                "M99.5 445.24Q58.5 445.24 58.5 403.24V307.24Q58.5 266.24 99.5 266.24H197.5Q238.5 266.24 238.5 307.24V403.24Q238.5 445.24 197.5 445.24Z" +
-                "M314.5 445.24Q273.5 445.24 273.5 403.24V307.24Q273.5 266.24 314.5 266.24H412.5Q453.5 266.24 453.5 307.24V403.24Q453.5 445.24 412.5 445.24Z",
-        )
-    }
-
-    /**
-     * Two units lower than the font sets it: the back card's top edge rises
-     * just past the em box, and the viewport would clip it flat.
-     */
-    val TabLibrary: ImageVector by lazy {
-        fontGlyph(
-            "bc_tab_library",
-            "M154 27.24Q156 0.24 185 0.24H322Q352 0.24 353 27.24Z" +
-                "M116 87.24Q121 56.24 150 56.24H356Q385 56.24 390 87.24Z" +
-                "M133 500.24Q66 500.24 66 434.24V187.24Q66 121.24 133 121.24H378Q446 121.24 446 187.24V434.24Q446 500.24 385 500.24Z",
-        )
-    }
-
+    /** Search keeps its solid iOS glyph: it is the odd tab, drawn on its own. */
     val TabSearch: ImageVector by lazy {
         fontGlyph(
             "bc_tab_search",
@@ -197,24 +144,18 @@ object BocchiIcons {
         )
     }
 
-    val TabRadio: ImageVector by lazy {
+    private fun tabGlyph(name: String, pathData: String): ImageVector =
         ImageVector.Builder(
-            name = "bc_tab_radio",
+            name = name,
             defaultWidth = 24.dp, defaultHeight = 24.dp,
             viewportWidth = 24f, viewportHeight = 24f,
         ).addPath(
-            pathData = addPathNodes(
-                "M0,12C0,14.94 1.09,17.67 3.02,19.7C3.4,20.11 3.98,20.1 4.31,19.71C4.64,19.36 4.58,18.84 4.21,18.44C2.6,16.75 1.73,14.48 1.73,12C1.73,9.52 2.6,7.25 4.21,5.56C4.58,5.16 4.64,4.64 4.31,4.28C3.98,3.9 3.4,3.89 3.02,4.3C1.09,6.34 0,9.06 0,12Z" +
-                    "M3.26,12C3.26,14.1 4,16.08 5.35,17.55C5.74,17.98 6.34,17.99 6.68,17.59C7.01,17.22 6.94,16.73 6.56,16.31C5.53,15.14 4.98,13.65 4.98,12C4.98,10.36 5.53,8.86 6.56,7.69C6.94,7.27 7.01,6.79 6.68,6.41C6.34,6.01 5.74,6.01 5.35,6.45C4,7.92 3.26,9.9 3.26,12Z" +
-                    "M6.51,12C6.51,13.19 6.91,14.33 7.62,15.24C7.98,15.71 8.62,15.72 8.98,15.32C9.31,14.96 9.21,14.51 8.88,14.04C8.46,13.48 8.24,12.79 8.24,12C8.24,11.21 8.46,10.52 8.88,9.96C9.21,9.49 9.31,9.04 8.98,8.68C8.62,8.28 7.98,8.29 7.62,8.76C6.91,9.66 6.51,10.81 6.51,12Z" +
-                    "M17.49,12C17.49,10.81 17.09,9.66 16.38,8.76C16.02,8.29 15.38,8.28 15.02,8.68C14.69,9.04 14.78,9.49 15.12,9.96C15.54,10.52 15.76,11.21 15.76,12C15.76,12.79 15.54,13.48 15.12,14.04C14.78,14.51 14.69,14.96 15.02,15.32C15.38,15.72 16.02,15.71 16.38,15.24C17.09,14.33 17.49,13.19 17.49,12Z" +
-                    "M20.74,12C20.74,9.9 20,7.92 18.65,6.45C18.26,6.01 17.66,6.01 17.32,6.41C16.98,6.79 17.05,7.27 17.43,7.69C18.47,8.86 19.02,10.36 19.02,12C19.02,13.65 18.47,15.14 17.43,16.31C17.05,16.73 16.98,17.22 17.32,17.59C17.66,17.99 18.26,17.98 18.65,17.55C20,16.08 20.74,14.1 20.74,12Z" +
-                    "M24,12C24,9.06 22.91,6.34 20.98,4.3C20.6,3.89 20.02,3.9 19.69,4.28C19.36,4.64 19.41,5.16 19.79,5.56C21.39,7.25 22.27,9.52 22.27,12C22.27,14.48 21.39,16.75 19.79,18.44C19.41,18.84 19.36,19.36 19.69,19.71C20.02,20.1 20.6,20.11 20.98,19.7C22.91,17.67 24,14.94 24,12Z" +
-                    "M10.24,12.02C10.24,12.96 11.06,13.75 12.02,13.75C12.97,13.75 13.76,12.96 13.76,12C13.76,11.03 12.99,10.23 12.02,10.23C11.04,10.23 10.24,11.05 10.24,12.02Z",
-            ),
-            fill = stroke,
+            pathData = addPathNodes(pathData),
+            stroke = stroke,
+            strokeLineWidth = TAB_STROKE,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round,
         ).build()
-    }
 
     /** A filled glyph outline in the 512-unit em box — see [TabExplore]. */
     private fun fontGlyph(name: String, pathData: String): ImageVector =
@@ -828,9 +769,9 @@ object BocchiIcons {
             // Inset by the strokes' reach, so the outer ring isn't shaved at the edge.
             group(translationX = AIRPLAY_INSET, translationY = AIRPLAY_INSET) {
                 listOf(
-                    "M0 12.8125C0 16.5137 1.5918 19.8535 4.12109 22.1777C4.25781 22.3145 4.41406 22.3047 4.53125 22.168L5.04883 21.6016C5.16602 21.4453 5.15625 21.3086 5.01953 21.1816C2.77344 19.0918 1.33789 16.1035 1.33789 12.8125C1.33789 6.55273 6.52344 1.35742 12.8027 1.35742C19.0918 1.35742 24.2676 6.55273 24.2676 12.8125C24.2676 16.1133 22.8223 19.1113 20.5664 21.1914C20.4297 21.3281 20.4199 21.4648 20.5371 21.6113L21.0547 22.1875C21.1719 22.3242 21.3281 22.334 21.4551 22.1973C24.0039 19.873 25.6055 16.5234 25.6055 12.8125C25.6055 5.79102 19.873 0 12.8027 0C5.74219 0 0 5.79102 0 12.8125Z",
-                    "M3.67188 12.8125C3.67188 15.4199 4.77539 17.7637 6.5625 19.4238C6.69922 19.5605 6.85547 19.541 6.97266 19.4043L7.48047 18.8574C7.61719 18.7207 7.59766 18.5645 7.4707 18.418C5.9668 17.0215 5.01953 15.0195 5.01953 12.8125C5.01953 8.55469 8.53516 5.0293 12.8027 5.0293C17.0801 5.0293 20.5859 8.55469 20.5859 12.8125C20.5859 15.0293 19.6387 17.041 18.125 18.4277C17.998 18.5742 17.9785 18.7305 18.1055 18.8672L18.623 19.4336C18.7402 19.5703 18.8965 19.5801 19.0332 19.4434C20.8203 17.7832 21.9434 15.4297 21.9434 12.8125C21.9434 7.80273 17.8418 3.67188 12.8027 3.67188C7.76367 3.67188 3.67188 7.80273 3.67188 12.8125Z",
-                    "M7.33398 12.8125C7.33398 14.3164 7.97852 15.6836 8.99414 16.6406C9.12109 16.7773 9.27734 16.7773 9.4043 16.6309L9.92188 16.0938C10.0586 15.9473 10.0488 15.8008 9.93164 15.6543C9.16992 14.9512 8.69141 13.9258 8.69141 12.8125C8.69141 10.5664 10.5566 8.69141 12.8027 8.69141C15.0488 8.69141 16.9238 10.5664 16.9238 12.8125C16.9238 13.9355 16.4355 14.9707 15.6543 15.6738C15.5371 15.8203 15.5273 15.9668 15.6641 16.1133L16.1914 16.6602C16.3184 16.7969 16.4648 16.7969 16.5918 16.6602C17.627 15.7031 18.2715 14.3262 18.2715 12.8125C18.2715 9.81445 15.8203 7.34375 12.8027 7.34375C9.79492 7.34375 7.33398 9.81445 7.33398 12.8125Z",
+                    "M0 12.81C0 16.51 1.59 19.85 4.12 22.18C4.26 22.31 4.41 22.3 4.53 22.168L5.05 21.6C5.17 21.45 5.16 21.31 5.02 21.18C2.77 19.09 1.34 16.1 1.34 12.81C1.34 6.55 6.52 1.36 12.8 1.36C19.09 1.36 24.27 6.55 24.27 12.81C24.27 16.11 22.82 19.11 20.57 21.19C20.43 21.33 20.42 21.46 20.54 21.61L21.05 22.19C21.17 22.32 21.33 22.334 21.46 22.2C24 19.873 25.61 16.52 25.61 12.81C25.61 5.79 19.873 0 12.8 0C5.74 0 0 5.79 0 12.81Z",
+                    "M3.67 12.81C3.67 15.42 4.78 17.76 6.56 19.42C6.7 19.56 6.86 19.541 6.97 19.4L7.48 18.86C7.62 18.72 7.6 18.56 7.47 18.418C5.97 17.02 5.02 15.02 5.02 12.81C5.02 8.55 8.54 5.03 12.8 5.03C17.08 5.03 20.59 8.55 20.59 12.81C20.59 15.03 19.64 17.041 18.125 18.43C17.998 18.57 17.98 18.73 18.11 18.87L18.623 19.43C18.74 19.57 18.9 19.58 19.03 19.44C20.82 17.78 21.94 15.43 21.94 12.81C21.94 7.8 17.84 3.67 12.8 3.67C7.76 3.67 3.67 7.8 3.67 12.81Z",
+                    "M7.33 12.81C7.33 14.32 7.98 15.68 8.99 16.64C9.12 16.78 9.28 16.78 9.4 16.63L9.92 16.09C10.06 15.95 10.05 15.8 9.93 15.65C9.17 14.95 8.69 13.93 8.69 12.81C8.69 10.57 10.56 8.69 12.8 8.69C15.05 8.69 16.92 10.57 16.92 12.81C16.92 13.94 16.44 14.97 15.65 15.67C15.54 15.82 15.53 15.97 15.66 16.11L16.19 16.66C16.32 16.8 16.46 16.8 16.59 16.66C17.627 15.7 18.27 14.33 18.27 12.81C18.27 9.81 15.82 7.34 12.8 7.34C9.79 7.34 7.33 9.81 7.33 12.81Z",
                 ).forEach { data ->
                     addPath(
                         pathData = PathParser().parsePathString(data).toNodes(),
@@ -842,7 +783,7 @@ object BocchiIcons {
                 }
                 addPath(
                     pathData = PathParser().parsePathString(
-                        "M5.07812 25.2148L20.4883 25.2148C21.0059 25.2148 21.2012 24.668 20.8789 24.2969L13.2715 15.6934C13.0176 15.4004 12.5586 15.4004 12.3047 15.6934L4.69727 24.2969C4.36523 24.6777 4.57031 25.2148 5.07812 25.2148Z",
+                        "M5.08 25.21L20.49 25.21C21.01 25.21 21.2 24.668 20.88 24.3L13.27 15.69C13.02 15.4 12.56 15.4 12.3 15.69L4.7 24.3C4.37 24.68 4.57 25.21 5.08 25.21Z",
                     ).toNodes(),
                     fill = stroke,
                     stroke = stroke,
@@ -861,6 +802,18 @@ object BocchiIcons {
 
     /** Half the widest stroke, so nothing reaches past the box. */
     private const val AIRPLAY_INSET = AIRPLAY_TRIANGLE_STROKE / 2f
-    private const val AIRPLAY_WIDTH = 25.9668f + AIRPLAY_INSET * 2f
-    private const val AIRPLAY_HEIGHT = 25.6348f + AIRPLAY_INSET * 2f
+    private const val AIRPLAY_WIDTH = 25.97f + AIRPLAY_INSET * 2f
+    private const val AIRPLAY_HEIGHT = 25.63f + AIRPLAY_INSET * 2f
 }
+
+/** The four tab glyphs, as path data on the 24 dp grid. */
+private const val TAB_STROKE = 2f
+private const val HOME_TAB_PATH =
+    "M4.6,19.4 L4.6,11.4 L11.2,5.3 L12,4.9 L12.8,5.3 L19.4,11.4 L19.4,19.4 Z"
+private const val EXPLORE_TAB_PATH =
+    "M5.0,2.4 H8.2 A2.6,2.6 0 0 1 10.8,5.0 V8.2 A2.6,2.6 0 0 1 8.2,10.8 H5.0 A2.6,2.6 0 0 1 2.4,8.2 V5.0 A2.6,2.6 0 0 1 5.0,2.4 Z M15.8,2.4 H19.0 A2.6,2.6 0 0 1 21.6,5.0 V8.2 A2.6,2.6 0 0 1 19.0,10.8 H15.8 A2.6,2.6 0 0 1 13.2,8.2 V5.0 A2.6,2.6 0 0 1 15.8,2.4 Z M5.0,13.2 H8.2 A2.6,2.6 0 0 1 10.8,15.8 V19.0 A2.6,2.6 0 0 1 8.2,21.6 H5.0 A2.6,2.6 0 0 1 2.4,19.0 V15.8 A2.6,2.6 0 0 1 5.0,13.2 Z M15.8,13.2 H19.0 A2.6,2.6 0 0 1 21.6,15.8 V19.0 A2.6,2.6 0 0 1 19.0,21.6 H15.8 A2.6,2.6 0 0 1 13.2,19.0 V15.8 A2.6,2.6 0 0 1 15.8,13.2 Z"
+private const val LIBRARY_TAB_PATH =
+    "M6.0,4.0 H10.3 A1.6,1.6 0 0 1 11.9,5.6 V17.8 A1.6,1.6 0 0 1 10.3,19.4 H6.0 A1.6,1.6 0 0 1 4.4,17.8 V5.6 A1.6,1.6 0 0 1 6.0,4.0 Z M14.7,8.4 H18.0 A1.6,1.6 0 0 1 19.6,10.0 V17.8 A1.6,1.6 0 0 1 18.0,19.4 H14.7 A1.6,1.6 0 0 1 13.1,17.8 V10.0 A1.6,1.6 0 0 1 14.7,8.4 Z"
+private const val RADIO_TAB_DOT = "M9.6,12 A2.4,2.4 0 1 1 14.4,12 A2.4,2.4 0 1 1 9.6,12 Z"
+private const val RADIO_TAB_ARCS =
+    "M15.75,8.12 A5.4,5.4 0 0 1 15.75,15.88 M8.25,15.88 A5.4,5.4 0 0 1 8.25,8.12 M18.39,5.38 A9.2,9.2 0 0 1 18.39,18.62 M5.61,18.62 A9.2,9.2 0 0 1 5.61,5.38"

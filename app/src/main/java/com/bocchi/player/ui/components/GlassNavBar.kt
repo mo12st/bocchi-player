@@ -122,8 +122,10 @@ fun GlassNavBar(
     // lambda, which the tab bar sees as a changed argument and recomposes on.
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val contentColor = glassContentColor()
-    val selectedColor = contentColor
-    val unselectedColor = contentColor.copy(alpha = 0.65f)
+    // Selected takes the theme accent, unselected the muted ink: the same pair
+    // the plain bar draws, so the two bars read as one app.
+    val selectedColor = MaterialTheme.colorScheme.primary
+    val unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
     val haptics = rememberHaptics()
 
     // The tab content lambdas below are captured once per contentKey and held

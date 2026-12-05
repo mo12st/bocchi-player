@@ -134,17 +134,18 @@
           uiMode is deliberately *not* in the list: a day/night change should
           still recreate the Activity so the theme is rebuilt from resources.
         -->
+        <!--
+          The crash log, and nothing else. It must not carry a MAIN/LAUNCHER
+          filter: that put a second icon on the home screen labelled "Bocchi
+          crash log", which reads as a test build sitting next to the real app.
+          Only CrashReporter opens it, in-process, so it stays unexported too.
+        -->
         <activity
             android:name=".CrashActivity"
-            android:exported="true"
+            android:exported="false"
             android:process=":crash"
             android:label="Bocchi crash log"
-            android:theme="@android:style/Theme.Material.NoActionBar">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:theme="@android:style/Theme.Material.NoActionBar" />
 
         <activity
             android:name=".MainActivity"

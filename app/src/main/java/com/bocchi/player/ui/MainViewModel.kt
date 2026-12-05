@@ -2229,9 +2229,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun spotifyShelves(onBase: (List<HomeShelf>) -> Unit = {}): List<HomeShelf> {
         val playlists = runCatching { SpotifyLibrary.playlists() }.getOrElse { return emptyList() }
         if (playlists.isEmpty()) return emptyList()
+        // No owner line under the cover: on a shelf of ten playlists the same
+        // "Spotify" ten times is noise, and Local is the only source whose
+        // cards keep a second line.
         fun card(playlist: com.bocchi.player.data.spotify.SpotifyPlaylist) = ShelfItem(
             title = playlist.name,
-            subtitle = playlist.owner.orEmpty(),
+            subtitle = "",
             thumbnailUrl = playlist.imageUrl,
             videoId = null,
             browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
@@ -2242,28 +2245,44 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val base = HomeShelf(
             text(R.string.home_spotify_shelf),
             playlists.map(::card),
-            text(R.string.home_spotify_note),
         )
         onBase(listOf(base))
         val sections = runCatching {
             SpotifyLibrary.home(java.util.TimeZone.getDefault().id)
         }.getOrDefault(emptyList())
-        // Spotify's own shelves first, the account's playlist grid last. The
-        // grid is the way into a playlist, not a recommendation, and it led
-        // the whole block with its covers until this order was settled.
-        return sections.map { sec ->
-            // Spotify's own layout cues: the untitled lead block is the
-            // quick-access grid, favourite artists are round, and the recent
-            // rotation is a list.
-            val lower = sec.title.lowercase(Locale.ROOT)
-            val layout = when {
-                sec.title.isBlank() -> ShelfLayout.GRID
+        // Spotify's own layout cues: the untitled lead block is the
+        // quick-access grid, favourite artists are round, and the recent
+        // rotation is a list.
+        fun layoutOf(title: String): ShelfLayout {
+            val lower = title.lowercase(Locale.ROOT)
+            return when {
+                title.isBlank() -> ShelfLayout.GRID
                 "favorite artists" in lower || "favourite artists" in lower -> ShelfLayout.CIRCLES
                 "recent rotation" in lower -> ShelfLayout.LIST
                 else -> ShelfLayout.CARDS
             }
-            HomeShelf(sec.title, sec.items.map(::card), layout = layout)
-        } + base
+        }
+        // One item is not a shelf: Spotify hands back sections that hold a
+        // single playlist, and a whole band of the feed for one cover reads as
+        // a bug. Two is the minimum anywhere on Home.
+        val feed = sections.filter { it.items.size >= 2 }.map { sec ->
+            HomeShelf(sec.title, sec.items.map(::card), layout = layoutOf(sec.title))
+        }
+        // Nothing is lost by that: a one-item section's playlist joins the
+        // account grid below instead.
+        val singles = sections.filter { it.items.size == 1 }.flatMap { it.items }.map(::card)
+        val inFeed = feed.flatMap { it.items }.map { it.browseId }.toHashSet()
+        val gridItems = (playlists.map(::card) + singles)
+            .distinctBy { it.browseId }
+            .filter { it.browseId !in inFeed }
+        // The grid is the way into a playlist, not a recommendation. When the
+        // feed already carries every playlist it has nothing left to say, so
+        // it is dropped rather than repeated; otherwise it sits after the
+        // second shelf, out of the way of what Spotify recommends.
+        if (gridItems.size < 2) return feed
+        val grid = HomeShelf(text(R.string.home_spotify_shelf), gridItems)
+        val at = minOf(2, feed.size)
+        return feed.take(at) + grid + feed.drop(at)
     }
 
     /**

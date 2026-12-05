@@ -58,9 +58,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Cached
@@ -90,6 +92,7 @@ import com.bocchi.player.ui.components.MessageState
 import com.bocchi.player.ui.components.PAGE_GUTTER
 import com.bocchi.player.ui.components.RowMoreButton
 import com.bocchi.player.ui.components.PullToRefresh
+import com.bocchi.player.ui.components.HOME_CARD_WIDTH
 import com.bocchi.player.ui.components.SHELF_CARD_WIDTH
 import com.bocchi.player.ui.components.VideoThumbnails
 import com.bocchi.player.ui.components.SearchPlayingBars
@@ -307,7 +310,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
     onMoodClick: ((TopPickMood, String) -> Unit)? = null,
     onMoodsShowAll: () -> Unit = {},
 ) {
-    shelves.forEachIndexed { index, shelf ->
+    // A shelf with one item is not a shelf: it reads as a mistake and eats a
+    // whole band of the feed to show a single cover. Two is the minimum, and a
+    // two-item shelf is drawn as a fixed two-up row rather than a row with a
+    // gap where the rest of the cards would be.
+    shelves.filter { it.items.size >= 2 }.forEachIndexed { index, shelf ->
         // Find Your Mood follows the lead shelf, as on Apple Music's Home.
         if (index == 1 && onMoodClick != null) {
             item(key = "find-your-mood") { FindYourMoodShelf(onMoodClick, onMoodsShowAll) }
@@ -352,7 +359,7 @@ private fun RecentShelf(
     currentSong: Song?,
     isPlaying: Boolean,
 ) {
-    Column(Modifier.padding(bottom = 26.dp)) {
+    Column(Modifier.padding(bottom = 24.dp)) {
         RecentSectionHeader(title = localizeShelfTitle(shelf.title), subtitle = localizeShelfSubtitle(shelf.subtitle))
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
         BoxWithConstraints {
@@ -789,7 +796,13 @@ fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() -> Unit)?
         Column(Modifier.weight(1f)) {
             Text(
                 text = displayTitle,
-                style = MaterialTheme.typography.titleMedium,
+                // A shelf header has to read as a header, not as another card
+                // title: 22sp semibold, no tracking, the same scale in Arabic.
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.sp,
+                ),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -920,6 +933,27 @@ internal fun localizeShelfTitle(title: String): String {
             trimmed.equals("Thịnh hành", ignoreCase = true) ||
             trimmed.equals("急上昇", ignoreCase = true) ->
             stringResource(Res.string.shelf_trending)
+        trimmed.equals("Made for you", ignoreCase = true) ->
+            stringResource(Res.string.shelf_made_for_you)
+        trimmed.equals("Your top mixes", ignoreCase = true) ->
+            stringResource(Res.string.shelf_your_top_mixes)
+        trimmed.equals("Jump back in", ignoreCase = true) ->
+            stringResource(Res.string.shelf_jump_back_in)
+        trimmed.equals("Uniquely yours", ignoreCase = true) ->
+            stringResource(Res.string.shelf_uniquely_yours)
+        trimmed.equals("Best of artists", ignoreCase = true) ->
+            stringResource(Res.string.shelf_best_of_artists)
+        trimmed.equals("Popular new releases", ignoreCase = true) ->
+            stringResource(Res.string.shelf_popular_new_releases)
+        trimmed.equals("Your favourite artists", ignoreCase = true) ||
+            trimmed.equals("Your favorite artists", ignoreCase = true) ->
+            stringResource(Res.string.shelf_your_favorite_artists)
+        trimmed.equals("Recent rotation", ignoreCase = true) ->
+            stringResource(Res.string.shelf_recent_rotation)
+        trimmed.equals("Your playlists", ignoreCase = true) ->
+            stringResource(Res.string.shelf_your_playlists)
+        trimmed.equals("Recommended for today", ignoreCase = true) ->
+            stringResource(Res.string.shelf_recommended_for_today)
         else -> title
     }
 }
@@ -1003,12 +1037,18 @@ internal fun Shelf(
     currentSong: Song? = null,
     isPlaying: Boolean = false,
 ) {
-    Column(Modifier.padding(bottom = 26.dp)) {
+    Column(Modifier.padding(bottom = 24.dp)) {
         SectionHeader(shelf.title, shelf.subtitle)
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
+        BoxWithConstraints {
+        // Two cards split the row between them, so a short shelf fills its band
+        // instead of leaving a third of the width empty.
+        val twoUp = shelf.items.size == 2 &&
+            shelf.layout != ShelfLayout.LIST && shelf.layout != ShelfLayout.CIRCLES
+        val cardWidth = if (twoUp) (maxWidth - PAGE_GUTTER * 2 - 12.dp) / 2 else HOME_CARD_WIDTH
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             leadingCard?.let { card -> item(key = "leading") { card() } }
             items(shelf.items) { item ->
@@ -1027,9 +1067,13 @@ internal fun Shelf(
                         onLongPress = onItemLongPress?.let { { it(item) } },
                         isCurrent = isCurrentItem(item),
                         isPlaying = isCurrentItem(item) && isPlaying,
+                        // Home shows three cards across rather than two and a
+                        // sliver; the library pages keep the wider card.
+                        modifier = Modifier.width(cardWidth),
                     )
                 }
             }
+        }
         }
     }
 }
@@ -1313,7 +1357,7 @@ private fun ShortcutGrid(
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
 ) {
-    Column(Modifier.padding(horizontal = PAGE_GUTTER).padding(bottom = 22.dp)) {
+    Column(Modifier.padding(horizontal = PAGE_GUTTER).padding(bottom = 24.dp)) {
         shelf.items.chunked(2).forEach { pair ->
             Row(
                 Modifier.fillMaxWidth().padding(bottom = 8.dp),
@@ -1324,7 +1368,7 @@ private fun ShortcutGrid(
                         modifier = Modifier
                             .weight(1f)
                             .height(56.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(6.dp))
                             .background(MaterialTheme.colorScheme.surfaceVariant)
                             .longPressMenuClickable(
                                 onClick = { onItemClick(item) },
@@ -1362,11 +1406,11 @@ private fun CircleShelf(
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: ((ShelfItem) -> Unit)?,
 ) {
-    Column(Modifier.padding(bottom = 26.dp)) {
+    Column(Modifier.padding(bottom = 24.dp)) {
         SectionHeader(shelf.title, shelf.subtitle)
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(shelf.items) { item ->
                 Column(

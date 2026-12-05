@@ -163,6 +163,15 @@ val FLOATING_BAR_MAX_WIDTH = 440.dp
 val SHELF_CARD_WIDTH = 150.dp
 
 /**
+ * The card width Home's shelves use. Narrower than [SHELF_CARD_WIDTH] on
+ * purpose: at 116dp three cards and two 12dp gaps come to 372dp, which fits the
+ * 379dp of content on a 411dp phone, so Home shows three cards across instead of
+ * two and a sliver. On a 360dp phone the same setting gives two and a wide
+ * sliver rather than a broken row.
+ */
+val HOME_CARD_WIDTH = 116.dp
+
+/**
  * A track's thumbnail box at [height]: square for a song, 16:9 at the same
  * height for a music video — its picture's own shape, as YouTube Music lists
  * one, rather than a still cropped into a square — unless the listener asked

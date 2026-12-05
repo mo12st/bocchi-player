@@ -314,4 +314,14 @@
     <string name="search_spotify_hint">دوّر على Spotify</string>
     <string name="search_spotify_empty">اكتب اسم عشان تدوّر على Spotify.</string>
     <string name="search_spotify_no_results">مفيش حاجة على Spotify لـ \"%1$s\".</string>
+    <string name="shelf_made_for_you">معمولة لك</string>
+    <string name="shelf_your_top_mixes">أكثر المزيجات اللي بتسمعها</string>
+    <string name="shelf_jump_back_in">ارجع كمّل فيها</string>
+    <string name="shelf_uniquely_yours">حاجة خاصة بيك</string>
+    <string name="shelf_best_of_artists">أحسن ما عند الفنانين</string>
+    <string name="shelf_popular_new_releases">إصدارات جديدة مشهورة</string>
+    <string name="shelf_your_favorite_artists">الفنانين اللي بتحبهم</string>
+    <string name="shelf_recent_rotation">بتلف عليها الفترة دي</string>
+    <string name="shelf_your_playlists">قوائمك</string>
+    <string name="shelf_recommended_for_today">مقترحة للنهاردة</string>
 </resources>

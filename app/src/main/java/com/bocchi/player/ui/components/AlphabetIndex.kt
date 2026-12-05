@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bocchi.player.data.filingLetter
 import com.bocchi.player.data.model.Song
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -61,8 +62,8 @@ import kotlin.math.roundToInt
  *
  * The strip only ever offers letters the list actually starts a song with, in
  * the order the list runs, so every letter you can press goes somewhere. A
- * title that opens with "ال" is filed under the letter after it: otherwise half
- * an Arabic library sits under ا and the strip stops being an index.
+ * title that opens with "ال" is filed under the letter after it, by the same
+ * key the list is sorted with, so no letter is ever split into two runs.
  *
  * Holding and sliding down the strip scrolls with the finger. The letter under
  * the finger swells a little and names itself in a bubble set beside the strip,
@@ -279,14 +280,8 @@ fun AlphabetIndex(
     }
 }
 
-/** A song's place in an alphabetical index: its first letter, or the letter after "ال". */
-private fun Song.indexLetter(): String {
-    val title = title.trim()
-    if (title.isEmpty()) return "#"
-    val start = if (title.length > 2 && title.startsWith("ال")) 2 else 0
-    val first = title.drop(start).firstOrNull() ?: return "#"
-    return if (first.isLetter()) first.uppercaseChar().toString() else "#"
-}
+/** A song's place in an alphabetical index: see [filingLetter]. */
+private fun Song.indexLetter(): String = title.filingLetter()
 
 /**
  * The letters [songs] can be jumped to, in the order the list runs, with the

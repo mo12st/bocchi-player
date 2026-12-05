@@ -153,6 +153,7 @@ import com.bocchi.player.data.model.ROW_ART_PX
 import com.bocchi.player.data.model.HomeShelf
 import com.bocchi.player.data.model.ShelfItem
 import com.bocchi.player.data.settings.SongSort
+import com.bocchi.player.data.filingKey
 import com.bocchi.player.data.settings.LocalMusicSort
 import com.bocchi.player.data.settings.LibraryViewType
 import com.bocchi.player.ui.components.ALPHABET_STRIP_CLEARANCE
@@ -1349,8 +1350,8 @@ internal fun List<Song>.sortedForDetail(sort: SongSort): List<Song> = when (sort
             )
             .map { it.value }
     }
-    SongSort.TITLE_ASC -> sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })
-    SongSort.TITLE_DESC -> sortedWith(compareByDescending(String.CASE_INSENSITIVE_ORDER) { it.title })
+    SongSort.TITLE_ASC -> sortedWith(compareBy<Song> { it.title.filingKey() })
+    SongSort.TITLE_DESC -> sortedWith(compareByDescending<Song> { it.title.filingKey() })
     // A catalogue row carries no added date, so its place in the running
     // order stands in for one: a playlist is appended to as songs are added,
     // and reversed that puts the most recent addition on top. Rows that do

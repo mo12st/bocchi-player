@@ -166,6 +166,23 @@ mark_onboarding_done() {
 </map>
 XML
   adb push /tmp/onboarding.xml /data/local/tmp/onboarding.xml >/dev/null 2>&1 || return 1
+  # run-as needs a debuggable build and this one is a signed release build, which
+  # is why this step has been failing on every run. The emulator image is
+  # google_apis, so adbd can be root: write the file where the app keeps it and
+  # give it back to the app's own uid.
+  if adb root >/dev/null 2>&1; then
+    adb wait-for-device
+    sleep 3
+    adb shell "mkdir -p /data/data/$P/shared_prefs" >/dev/null 2>&1
+    adb shell "cat /data/local/tmp/onboarding.xml > /data/data/$P/shared_prefs/bocchi_settings.xml" >/dev/null 2>&1
+    ONB_UID=$(adb shell "stat -c %u /data/data/$P" | tr -d '\r')
+    adb shell "chown -R $ONB_UID:$ONB_UID /data/data/$P/shared_prefs" >/dev/null 2>&1
+    adb shell "chmod 660 /data/data/$P/shared_prefs/bocchi_settings.xml" >/dev/null 2>&1
+    if adb shell "cat /data/data/$P/shared_prefs/bocchi_settings.xml" 2>/dev/null | grep -q onboarding_complete; then
+      echo "pref written as root" > shots/pref_route.txt
+      return 0
+    fi
+  fi
   adb shell "run-as $P mkdir -p shared_prefs" >/dev/null 2>&1 || return 1
   adb shell "run-as $P sh -c 'cat /data/local/tmp/onboarding.xml > shared_prefs/bocchi_settings.xml'" >/dev/null 2>&1 || return 1
   adb shell "run-as $P cat shared_prefs/bocchi_settings.xml" 2>/dev/null | grep -q onboarding_complete
@@ -245,8 +262,16 @@ if grep -q "pref failed" shots/onboarding.txt; then
     dump_ui /tmp/uiw.xml || return 0
     grep -qE "Your name|What should we call you|Skip, use my own|Connect your|Get started|Your music, on your" /tmp/uiw.xml
   }
-  for i in $(seq 1 14); do
-    if ! onboarding_showing; then echo "onboarding walk: onboarding gone at step $i" >> shots/onboarding.txt; break; fi
+  # The welcome's background animates without pause, so uiautomator can never
+  # get an idle window there and its dumps fail. The walk therefore ends only on
+  # positive proof of Home: an unreadable page just costs a step.
+  home_proven() {
+    dump_ui /tmp/uiw.xml || return 1
+    grep -qE "Your name|What should we call you|Skip, use my own|Connect your|Your music, on your" /tmp/uiw.xml && return 1
+    grep -q "Recently added" /tmp/uiw.xml || { grep -q "Explore" /tmp/uiw.xml && grep -q "Radio" /tmp/uiw.xml; }
+  }
+  for i in $(seq 1 20); do
+    if home_proven; then echo "onboarding walk: home at step $i" >> shots/onboarding.txt; break; fi
     # The name field's hint is not a node of its own: tap where the field sits
     # (about 78% down the page), type, and let ENTER close the keyboard. Never
     # send BACK here: on the first page it leaves the app.

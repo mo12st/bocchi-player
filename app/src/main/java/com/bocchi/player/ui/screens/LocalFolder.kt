@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -268,6 +269,8 @@ internal fun LazyListScope.localFolderItems(
     onSongClick: (List<Song>, Int) -> Unit,
     onSongLongPress: (Song) -> Unit,
     onSongSwipe: (Song) -> Unit,
+    /** Taken off the end of a song row while the letter strip is showing. */
+    rowEndInset: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
     val tabs = folder.tabs
     item(key = "folder-tabs") {
@@ -344,6 +347,7 @@ internal fun LazyListScope.localFolderItems(
             }
         } else {
             itemsIndexed(songs, key = { index, song -> "song-${song.videoId}-$index" }) { index, song ->
+                Box(Modifier.absolutePadding(right = rowEndInset)) {
                 SongRow(
                     song = song,
                     selected = song.videoId in state.selectedIds,
@@ -363,6 +367,7 @@ internal fun LazyListScope.localFolderItems(
                         { RowDownloadButton(song, palette) { download(listOf(song)) } }
                     },
                 )
+                }
                 if (index < songs.lastIndex) FolderDivider(palette)
             }
         }

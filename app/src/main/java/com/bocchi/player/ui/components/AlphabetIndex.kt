@@ -6,6 +6,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.absolutePadding
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -293,4 +303,43 @@ fun List<Song>.alphabetIndex(): Pair<List<String>, List<Int>> {
         }
     }
     return letters to starts
+}
+
+/** Width a song row gives up at its end while the strip is showing. */
+val ALPHABET_STRIP_CLEARANCE = 30.dp
+
+/**
+ * The strip as an overlay on a list's own Box: slides in and out with [visible],
+ * sits on the physical right edge in Arabic too, and clears [bottomInset] (the
+ * mini player and tab bar). [songOffset] is how many lazy-list items come before
+ * the first song on that page.
+ */
+@Composable
+fun BoxScope.AlphabetStripOverlay(
+    visible: Boolean,
+    songs: List<Song>,
+    songOffset: Int,
+    listState: LazyListState,
+    bottomInset: Dp,
+) {
+    val (letters, starts) = androidx.compose.runtime.remember(songs) { songs.alphabetIndex() }
+    val show = visible && letters.size > 1
+    AnimatedVisibility(
+        visible = show,
+        modifier = Modifier
+            .align(
+                if (LocalLayoutDirection.current == LayoutDirection.Rtl) Alignment.BottomStart else Alignment.BottomEnd,
+            )
+            .absolutePadding(right = 8.dp, bottom = bottomInset),
+        enter = fadeIn(tween(170)) + slideInHorizontally(tween(190)) { it / 2 },
+        exit = fadeOut(tween(150)) + slideOutHorizontally(tween(170)) { it / 2 },
+    ) {
+        AlphabetIndex(
+            letters = letters,
+            songStarts = starts,
+            songOffset = songOffset,
+            listState = listState,
+            songCount = songs.size,
+        )
+    }
 }

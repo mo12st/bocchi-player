@@ -153,6 +153,11 @@ import com.bocchi.player.data.model.ROW_ART_PX
 import com.bocchi.player.data.model.HomeShelf
 import com.bocchi.player.data.model.ShelfItem
 import com.bocchi.player.data.settings.SongSort
+import com.bocchi.player.data.settings.LocalMusicSort
+import com.bocchi.player.data.settings.LibraryViewType
+import com.bocchi.player.ui.components.ALPHABET_STRIP_CLEARANCE
+import com.bocchi.player.ui.components.AlphabetStripOverlay
+import androidx.compose.foundation.layout.absolutePadding
 import com.bocchi.player.data.model.Song
 import com.bocchi.player.data.model.SubscriptionState
 import com.bocchi.player.data.model.UiState
@@ -580,6 +585,26 @@ fun DetailScreen(
                     )
                 }
 
+                // The letter strip: only on a song list that is in title order.
+                // Items before the first song are counted by hand (the page's
+                // header, the search field, an album's about block, a folder's
+                // tab control), mirroring the item calls below. Hidden for the
+                // grid view, for a folder's other tabs, for an artist page and
+                // for every date or track order.
+                val titleOrder = if (folder != null) {
+                    folder.sort == LocalMusicSort.TITLE_ASC || folder.sort == LocalMusicSort.TITLE_DESC
+                } else {
+                    songSort == SongSort.TITLE_ASC || songSort == SongSort.TITLE_DESC
+                }
+                val stripShowing = reorder == null && !isArtist && titleOrder &&
+                    page.songs is UiState.Success && queue.isNotEmpty() &&
+                    (folder == null || (
+                        folderState != null && folderState.tab == LocalFolderTab.SONGS &&
+                            folder.viewType != LibraryViewType.GRID
+                        ))
+                val aboutItems = if (!page.description.isNullOrBlank() && page.type == BrowseType.ALBUM) 1 else 0
+                val songItemOffset = 1 + (if (searching) 1 else 0) + aboutItems +
+                    (if (folder != null) 1 else 0)
                 if (reorder != null) {
                     reorder(palette)
                 } else LazyColumn(
@@ -738,6 +763,7 @@ fun DetailScreen(
                         onSongClick = onSongClick,
                         onSongLongPress = onSongLongPress,
                         onSongSwipe = onSongSwipe,
+                        rowEndInset = if (stripShowing) ALPHABET_STRIP_CLEARANCE else 0.dp,
                     )
                 } else if (isArtist) {
                     // An artist's full song list would bury the album shelves, so
@@ -794,6 +820,7 @@ fun DetailScreen(
                     ) { position, entry ->
                         val song = entry.value
                         val isCurrent = isCurrentRow(song)
+                        Box(Modifier.absolutePadding(right = if (stripShowing) ALPHABET_STRIP_CLEARANCE else 0.dp)) {
                         SongRow(
                             song = if (numbered) {
                                 song
@@ -816,6 +843,7 @@ fun DetailScreen(
                             activeTint = palette.accent,
                             searchPlayingStyle = true,
                         )
+                        }
                         if (position < matches.lastIndex) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(
@@ -894,6 +922,14 @@ fun DetailScreen(
             }
             if (isArtist) aboutItem()
         }
+
+                AlphabetStripOverlay(
+                    visible = stripShowing,
+                    songs = queue,
+                    songOffset = songItemOffset,
+                    listState = listState,
+                    bottomInset = contentPadding.calculateBottomPadding() + 16.dp,
+                )
 
                 if (folder != null && folderState != null && folderState.selecting) {
                     LocalFolderSelectionBar(

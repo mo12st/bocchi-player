@@ -9,6 +9,10 @@ import androidx.compose.ui.text.font.FontFamily
 import org.jetbrains.compose.resources.Font
 import androidx.compose.ui.unit.TextUnit
 import com.bocchi.player.ui.player.PlayerSettings
+import com.bocchi.player.ui.theme.LocalCardRadius
+import com.bocchi.player.ui.theme.LocalHeadingScale
+import com.bocchi.player.ui.theme.LocalHeadingWeight
+import com.bocchi.player.ui.theme.LocalSectionLabelCaps
 import kotlin.math.exp
 import kotlin.math.sin
 
@@ -584,7 +588,7 @@ private fun HomeTitle(
         Box {
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(LocalCardRadius.current))
                     .clickable { pickSource = true }
                     .padding(top = 4.dp, bottom = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -789,10 +793,11 @@ private fun ContinueListeningBanner(item: ShelfItem, onClick: (ShelfItem) -> Uni
         // label is left exactly as written there.
         val continueLabel = stringResource(Res.string.home_continue_title)
         val continueArabic = remember(continueLabel) { continueLabel.any { it in '\u0600'..'\u06FF' } }
+        val labelCaps = LocalSectionLabelCaps.current
         Text(
-            text = if (continueArabic) continueLabel else continueLabel.uppercase(),
+            text = if (continueArabic || !labelCaps) continueLabel else continueLabel.uppercase(),
             style = MaterialTheme.typography.titleSmall.copy(
-                letterSpacing = if (continueArabic) 0.sp else 1.8.sp,
+                letterSpacing = if (continueArabic || !labelCaps) 0.sp else 1.8.sp,
             ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -819,8 +824,8 @@ private fun ContinueListeningBanner(item: ShelfItem, onClick: (ShelfItem) -> Uni
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(56.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .thumbnailBorder(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(LocalCardRadius.current))
+                    .thumbnailBorder(RoundedCornerShape(LocalCardRadius.current))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             Spacer(Modifier.width(12.dp))
@@ -969,6 +974,8 @@ private const val LOGO_ASPECT = 99.75f / 112.5f
 fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() -> Unit)? = null) {
     val displayTitle = localizeShelfTitle(title)
     val displaySubtitle = localizeShelfSubtitle(subtitle)
+    val headingScale = LocalHeadingScale.current
+    val headingWeight = LocalHeadingWeight.current
     Row(
         modifier = Modifier
             .padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
@@ -981,8 +988,8 @@ fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() -> Unit)?
                 // A shelf header has to read as a header, not as another card
                 // title: 22sp semibold, no tracking, the same scale in Arabic.
                 style = MaterialTheme.typography.headlineSmall.copy(
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = (22f * headingScale).sp,
+                    fontWeight = headingWeight,
                     letterSpacing = 0.sp,
                 ),
                 color = MaterialTheme.colorScheme.onBackground,
@@ -1287,8 +1294,8 @@ fun VideoShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(VIDEO_ASPECT)
-                .clip(RoundedCornerShape(12.dp))
-                .thumbnailBorder(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(LocalCardRadius.current))
+                .thumbnailBorder(RoundedCornerShape(LocalCardRadius.current))
                 .background(placeholderColor),
         ) {
             AsyncImage(
@@ -1347,7 +1354,7 @@ fun NewShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(LocalCardRadius.current))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
@@ -1399,7 +1406,7 @@ private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp)),
+            .clip(RoundedCornerShape(LocalCardRadius.current)),
         contentAlignment = Alignment.Center,
     ) {
         MeshGradientBackground(
@@ -1441,7 +1448,7 @@ fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(12.dp)),
+                        .clip(RoundedCornerShape(LocalCardRadius.current)),
                     contentAlignment = Alignment.Center,
                 ) {
                     MeshGradientBackground(
@@ -1483,8 +1490,8 @@ fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .thumbnailBorder(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(LocalCardRadius.current))
+                        .thumbnailBorder(RoundedCornerShape(LocalCardRadius.current))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     AsyncImage(

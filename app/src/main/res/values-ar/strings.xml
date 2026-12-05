@@ -1681,4 +1681,9 @@
     <string name="update_ready_hint">اتنزّل واتأكدنا منه. أندرويد هيطلب منك تأكيد التثبيت.</string>
     <string name="update_no_apk">الإصدار ده مفيهوش APK لجهازك. اضغط لفتح صفحة الإصدار.</string>
     <string name="spotify_no_match">معرفتش ألاقي ده على YouTube Music.</string>
+    <string name="app_theme">الطابع</string>
+    <string name="app_theme_classic">كلاسيكي</string>
+    <string name="app_theme_paper">ورقي</string>
+    <string name="app_theme_glass">زجاج داكن</string>
+    <string name="app_theme_poster">ملصق</string>
 </resources>

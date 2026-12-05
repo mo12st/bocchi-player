@@ -1654,4 +1654,9 @@
     <string name="update_ready_hint">Downloaded and verified. Android will ask you to confirm the install.</string>
     <string name="update_no_apk">This release has no APK for your device. Tap to open the release page.</string>
     <string name="spotify_no_match">Could not find that on YouTube Music.</string>
+    <string name="app_theme">Style</string>
+    <string name="app_theme_classic">Classic</string>
+    <string name="app_theme_paper">Paper</string>
+    <string name="app_theme_glass">Deep Glass</string>
+    <string name="app_theme_poster">Poster</string>
 </resources>

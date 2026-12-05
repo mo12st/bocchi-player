@@ -13,6 +13,12 @@ import androidx.compose.material3.Typography
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import com.bocchi.player.data.settings.AppTheme
+import com.bocchi.player.ui.theme.LocalCardRadius
+import com.bocchi.player.ui.theme.LocalHeadingScale
+import com.bocchi.player.ui.theme.LocalHeadingWeight
+import com.bocchi.player.ui.theme.LocalSectionLabelCaps
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -327,19 +333,34 @@ fun BocchiTheme(
     font: AppFont = AppFont.DEFAULT,
     colorTheme: ColorTheme = ColorTheme.BOCCHI,
     customHue: Float = 265f,
+    appTheme: AppTheme = AppTheme.CLASSIC,
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(
-        colorScheme = remember(darkTheme, colorTheme, customHue) { colorSchemeFor(colorTheme, darkTheme, customHue) },
-        shapes = if (colorTheme == ColorTheme.IPOD) IpodShapes else BocchiShapes,
-        // One typography for every locale: Cairo for Arabic and Latin alike,
-        // same sizes, weights and line heights. No branch on language.
-        typography = when (font) {
-            AppFont.DEFAULT -> ArabicTypography
-            AppFont.LEGACY -> LegacyTypography
-        },
-        content = content,
-    )
+    val look = remember(appTheme) { lookFor(appTheme) }
+    // A look that pins its own light or dark wins over the phone's setting:
+    // Paper is a page and Poster is printed, whatever the system says.
+    val dark = look.dark ?: darkTheme
+    val scheme = remember(dark, colorTheme, customHue, appTheme) {
+        lookScheme(colorSchemeFor(colorTheme, dark, customHue), look)
+    }
+    CompositionLocalProvider(
+        LocalCardRadius provides look.cardRadius,
+        LocalSectionLabelCaps provides look.sectionLabelCaps,
+        LocalHeadingScale provides look.headingScale,
+        LocalHeadingWeight provides look.headingWeight,
+    ) {
+        MaterialTheme(
+            colorScheme = scheme,
+            shapes = if (colorTheme == ColorTheme.IPOD) IpodShapes else look.shapes,
+            // One typography for every locale: Cairo for Arabic and Latin alike,
+            // same sizes, weights and line heights. No branch on language.
+            typography = when (font) {
+                AppFont.DEFAULT -> ArabicTypography
+                AppFont.LEGACY -> LegacyTypography
+            },
+            content = content,
+        )
+    }
 }
 
 /**

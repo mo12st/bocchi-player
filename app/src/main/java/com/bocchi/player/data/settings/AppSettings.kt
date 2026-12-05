@@ -144,6 +144,9 @@ enum class ThemeMode(val label: String) {
  */
 enum class ColorTheme { BOCCHI, CLASSIC, AMOLED, OCEAN, FOREST, ROSE, SUNSET, SPOTIFY, APPLE, YTMUSIC, VINYL, IPOD, CUSTOM }
 
+/** The look: surfaces, corners and type, chosen separately from the colours. */
+enum class AppTheme { CLASSIC, PAPER, GLASS, POSTER }
+
 /**
  * How the app's SF Pro Display is set. [DEFAULT] draws each weight one cut
  * lighter and spaces it to Apple Music's own screens; [LEGACY] is the cut the
@@ -476,6 +479,9 @@ object AppSettings {
     val playbackSpeed = MutableStateFlow(1.0f)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
     val colorTheme = MutableStateFlow(ColorTheme.BOCCHI)
+
+    /** The look, on top of [colorTheme]'s palette. Classic is the app as it was. */
+    val appTheme = MutableStateFlow(AppTheme.CLASSIC)
     /**
      * Which home-screen icon the user picked. A mirror of the enabled
      * launcher alias — see [AppIcon] — kept here so the settings row can
@@ -1180,6 +1186,9 @@ object AppSettings {
         colorTheme.value = runCatching {
             ColorTheme.valueOf(prefs.getString(KEY_COLOR_THEME, null) ?: "BOCCHI")
         }.getOrDefault(ColorTheme.BOCCHI)
+        appTheme.value = runCatching {
+            AppTheme.valueOf(prefs.getString(KEY_APP_THEME, null) ?: AppTheme.CLASSIC.name)
+        }.getOrDefault(AppTheme.CLASSIC)
         customHue.value = prefs.getFloat(KEY_CUSTOM_HUE, 265f).coerceIn(0f, 360f)
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
@@ -1657,6 +1666,11 @@ object AppSettings {
     fun setHomeSource(value: String) {
         homeSource.value = value
         prefs.edit().putString(KEY_HOME_SOURCE, value).apply()
+    }
+
+    fun setAppTheme(value: AppTheme) {
+        appTheme.value = value
+        prefs.edit().putString(KEY_APP_THEME, value.name).apply()
     }
 
     fun setColorTheme(value: ColorTheme) {
@@ -2636,6 +2650,7 @@ object AppSettings {
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"
     private const val KEY_COLOR_THEME = "color_theme"
+    private const val KEY_APP_THEME = "app_theme"
     private const val KEY_CUSTOM_HUE = "custom_hue"
     private const val KEY_APP_FONT = "app_font"
     private const val KEY_AUTOPLAY = "autoplay"

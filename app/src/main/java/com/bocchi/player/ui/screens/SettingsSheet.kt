@@ -162,6 +162,7 @@ import com.bocchi.player.data.NerdStats
 import com.bocchi.player.data.scrobbling.LastFM
 import com.bocchi.player.data.listentogether.ListenTogether
 import com.bocchi.player.data.settings.AppSettings
+import com.bocchi.player.data.settings.AppTheme
 import com.bocchi.player.data.settings.OutputPcmMode
 import com.bocchi.player.data.settings.BitPerfectMode
 import com.bocchi.player.playback.AudioOutputStatus
@@ -281,6 +282,7 @@ fun SettingsScreen(
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
+    val appTheme by AppSettings.appTheme.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
@@ -1217,6 +1219,18 @@ fun SettingsScreen(
             val colorThemeTitle = stringResource(R.string.color_theme)
             row(colorThemeTitle, "accent", "colour", "color", "amoled", "black", "ocean", "forest", "rose", "sunset", "custom", "hue") {
                 ColorThemePicker(title = colorThemeTitle)
+            }
+            // The look sits beside the colours rather than replacing them: a
+            // theme says how the app is drawn, a colour says what it is drawn in.
+            val appThemeTitle = stringResource(R.string.app_theme)
+            row(appThemeTitle, "theme", "look", "classic", "paper", "surfaces", "corners", "type") {
+                SettingsRow(icon = SfIcons.Appearance, title = appThemeTitle)
+                SegmentedControl(
+                    options = SHIPPED_THEMES.map { it.localizedLabel() },
+                    selectedIndex = SHIPPED_THEMES.indexOf(appTheme).coerceAtLeast(0),
+                    onSelect = { AppSettings.setAppTheme(SHIPPED_THEMES[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
             }
             val appIconTitle = stringResource(R.string.app_icon)
             row(appIconTitle, "icon", "launcher", "logo", "home screen", "app icon") {
@@ -2299,6 +2313,19 @@ private fun DownloadQuality.localizedLabel(): String = stringResource(
 )
 
 @Composable
+/** The looks that are built and ready to offer, in the order they are shown. */
+private val SHIPPED_THEMES = listOf(AppTheme.CLASSIC, AppTheme.PAPER)
+
+@Composable
+private fun AppTheme.localizedLabel(): String = stringResource(
+    when (this) {
+        AppTheme.CLASSIC -> R.string.app_theme_classic
+        AppTheme.PAPER -> R.string.app_theme_paper
+        AppTheme.GLASS -> R.string.app_theme_glass
+        AppTheme.POSTER -> R.string.app_theme_poster
+    },
+)
+
 private fun ThemeMode.localizedLabel(): String = stringResource(
     when (this) {
         ThemeMode.SYSTEM -> R.string.system

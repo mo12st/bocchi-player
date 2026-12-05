@@ -3644,14 +3644,14 @@ private fun BocchiApp(
                                 onLoadMore = viewModel::loadMoreHome,
                                 loadingMore = homeLoadingMore,
                                 recentlyPlayedLoading = homeRecentlyPlayedLoading && !hideRecents,
-                                // Local is his own files, not a feed: Top Picks
-                                // and the mood cards belong to the services.
-                                topPicks = if (homeSource == HOME_SOURCE_LOCAL) null else topPicks,
+                                // Top Picks and the mood cards are YouTube Music's: they show on
+                                // its Home and in Mixed, never on Local or Spotify.
+                                topPicks = if (homeSource == HOME_SOURCE_YOUTUBE || homeSource == HOME_SOURCE_MIXED) topPicks else null,
                                 topPicksLoading = topPicksLoading,
                                 listenerName = account?.name,
                                 // Neither shelf is drawn without its callback.
                                 onTopPickClick = openTopPick.takeUnless { hideTopPicks },
-                                onMoodClick = playMood.takeUnless { hideHomeMoods },
+                                onMoodClick = playMood.takeUnless { hideHomeMoods || (homeSource != HOME_SOURCE_YOUTUBE && homeSource != HOME_SOURCE_MIXED) },
                                 onMoodsShowAll = { navigator.push(AppRoute.Moods) },
                                 // Nothing on Home is seen while the greeting covers it.
                                 artworkMotion = artworkMotion,

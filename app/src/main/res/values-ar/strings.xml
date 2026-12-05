@@ -1639,6 +1639,14 @@
     <string name="color_theme">لون التطبيق</string>
     <string name="color_theme_bocchi">بوتشي</string>
     <string name="color_theme_classic">بوتشي الكلاسيكي</string>
+    <string name="app_icon">أيقونة التطبيق</string>
+    <string name="app_icon_coral">مرجاني</string>
+    <string name="app_icon_violet">بنفسجي</string>
+    <string name="app_icon_cyan">سماوي</string>
+    <string name="app_icon_green">أخضر</string>
+    <string name="app_icon_ink">حبري</string>
+    <string name="app_icon_light">فاتح</string>
+    <string name="app_icon_note">لما تغيّرها بتتغيّر أيقونة التطبيق على الشاشة الرئيسية. بعض اللانشرات بتشيلها وترجّعها وهي بتتبدّل، وقليل منها بيقفل التطبيق عشان يعمل كده. مفيش أي حاجة تانية في التطبيق بتتغير.</string>
     <string name="color_theme_amoled">أسود AMOLED</string>
     <string name="color_theme_ocean">محيط</string>
     <string name="color_theme_forest">غابة</string>

@@ -130,6 +130,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.viewinterop.AndroidView
@@ -173,6 +174,7 @@ import com.bocchi.player.data.sources.DeviceCodecs
 import com.bocchi.player.data.settings.AudioQuality
 import com.bocchi.player.data.settings.DownloadQuality
 import com.bocchi.player.data.settings.ThemeMode
+import com.bocchi.player.data.settings.AppIcon
 import com.bocchi.player.data.settings.ColorTheme
 import androidx.compose.foundation.border
 import androidx.compose.ui.semantics.contentDescription
@@ -1215,6 +1217,10 @@ fun SettingsScreen(
             val colorThemeTitle = stringResource(R.string.color_theme)
             row(colorThemeTitle, "accent", "colour", "color", "amoled", "black", "ocean", "forest", "rose", "sunset", "custom", "hue") {
                 ColorThemePicker(title = colorThemeTitle)
+            }
+            val appIconTitle = stringResource(R.string.app_icon)
+            row(appIconTitle, "icon", "launcher", "logo", "home screen", "app icon") {
+                AppIconPicker(title = appIconTitle)
             }
             val fontTitle = stringResource(R.string.font)
             row(fontTitle, "typeface", "sf pro", "legacy") {
@@ -3556,6 +3562,62 @@ private fun ColorThemePicker(title: String) {
             modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
         )
     }
+}
+
+
+/**
+ * The home-screen icon row: one tile per colour, drawn as the icon itself — the
+ * tile colour with the mark on it, at the same share of the square a launcher
+ * gives it — so what is tapped is what the launcher will show.
+ *
+ * The picker writes the launcher alias, not a picture inside the app, so the
+ * note under it is the honest warning: some launchers drop the icon for a moment
+ * while they rebuild their list, and a few close the app to do it.
+ */
+@Composable
+private fun AppIconPicker(title: String) {
+    val context = LocalContext.current
+    val selected by AppSettings.appIcon.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = SfIcons.Appearance,
+        title = title,
+        subtitle = stringResource(selected.labelRes),
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        AppIcon.entries.forEach { icon ->
+            val label = stringResource(icon.labelRes)
+            val shape = RoundedCornerShape(13.dp)
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(shape)
+                    .background(colorResource(icon.tileRes))
+                    .border(
+                        width = if (icon == selected) 3.dp else 1.dp,
+                        color = if (icon == selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                        shape = shape,
+                    )
+                    .semantics { contentDescription = label }
+                    .clickable { AppSettings.setAppIcon(context, icon) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(icon.markRes),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+    Text(
+        text = stringResource(R.string.app_icon_note),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
+    )
 }
 
 

@@ -1612,6 +1612,14 @@
     <string name="color_theme">Color theme</string>
     <string name="color_theme_bocchi">Bocchi</string>
     <string name="color_theme_classic">Classic Bocchi</string>
+    <string name="app_icon">App icon</string>
+    <string name="app_icon_coral">Coral</string>
+    <string name="app_icon_violet">Violet</string>
+    <string name="app_icon_cyan">Cyan</string>
+    <string name="app_icon_green">Green</string>
+    <string name="app_icon_ink">Ink</string>
+    <string name="app_icon_light">Light</string>
+    <string name="app_icon_note">Changing this changes the icon on your home screen. Some launchers take it away and put it back while they switch, and a few close the app to do it. Nothing else about the app changes.</string>
     <string name="color_theme_amoled">AMOLED black</string>
     <string name="color_theme_ocean">Ocean</string>
     <string name="color_theme_forest">Forest</string>

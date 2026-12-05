@@ -476,6 +476,12 @@ object AppSettings {
     val playbackSpeed = MutableStateFlow(1.0f)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
     val colorTheme = MutableStateFlow(ColorTheme.BOCCHI)
+    /**
+     * Which home-screen icon the user picked. A mirror of the enabled
+     * launcher alias — see [AppIcon] — kept here so the settings row can
+     * show a tick without asking the package manager on every frame.
+     */
+    val appIcon = MutableStateFlow(AppIcon.CORAL)
     /** Hue in degrees, 0 to 360, the accent of [ColorTheme.CUSTOM]. */
     val customHue = MutableStateFlow(265f)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
@@ -1160,6 +1166,9 @@ object AppSettings {
             ColorTheme.valueOf(prefs.getString(KEY_COLOR_THEME, null) ?: "BOCCHI")
         }.getOrDefault(ColorTheme.BOCCHI)
         customHue.value = prefs.getFloat(KEY_CUSTOM_HUE, 265f).coerceIn(0f, 360f)
+        // The enabled launcher alias is the truth, not a preference: it is what
+        // the launcher draws, and it survives an update by itself.
+        appIcon.value = AppIcon.current(context)
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
         }.getOrDefault(ThemeMode.DARK)
@@ -1641,6 +1650,16 @@ object AppSettings {
     fun setColorTheme(value: ColorTheme) {
         colorTheme.value = value
         prefs.edit().putString(KEY_COLOR_THEME, value.name).apply()
+    }
+
+    /**
+     * Switches the launcher alias. Nothing is written to prefs: the package
+     * manager's own record of which alias is enabled is what the launcher reads
+     * and what survives an update, so there is no second copy to drift.
+     */
+    fun setAppIcon(context: Context, value: AppIcon) {
+        AppIcon.apply(context, value)
+        appIcon.value = value
     }
 
     fun setCustomHue(value: Float) {

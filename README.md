@@ -9,17 +9,6 @@
 
 ---
 
-<p align="center">
-  <img src="docs/screenshots/home.png" alt="Home" width="220">
-  <img src="docs/screenshots/library.png" alt="Library" width="220">
-  <img src="docs/screenshots/now-playing.png" alt="Now Playing" width="220">
-  <img src="docs/screenshots/arabic-home.png" alt="Home in Arabic" width="220">
-</p>
-
-<p align="center">
-  <sub>Home, Library, Now Playing, and Home in Arabic, from the test build of 0.1.56.</sub>
-</p>
-
 ## What it is
 
 Package `com.bocchi.player`.

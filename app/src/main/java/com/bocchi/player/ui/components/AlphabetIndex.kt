@@ -175,10 +175,13 @@ fun AlphabetIndex(
     Box(modifier = modifier) {
         Surface(
             modifier = Modifier
-                .width(22.dp)
+                // Wider than it was, and more opaque: at 22dp and 72% the strip
+                // read as a smudge on the edge of a shelf rather than as an
+                // index, and its letters crowded each other.
+                .width(26.dp)
                 .onSizeChanged { stripHeight = it.height },
-            shape = RoundedCornerShape(11.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+            shape = RoundedCornerShape(13.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
         ) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -215,26 +218,26 @@ fun AlphabetIndex(
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(vertical = 6.dp),
+                    modifier = Modifier.padding(vertical = 5.dp),
                 ) {
                     letters.forEachIndexed { index, letter ->
                         val active = index == touched || (touched < 0 && index == scrolledLetter)
                         Box(
                             modifier = Modifier
-                                .width(22.dp)
-                                .height(12.dp),
+                                .width(26.dp)
+                                .height(13.dp),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = letter,
-                                fontSize = 9.sp,
-                                lineHeight = 11.sp,
+                                fontSize = 10.sp,
+                                lineHeight = 13.sp,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                 textAlign = TextAlign.Center,
                                 color = if (active) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
                                 },
                                 modifier = Modifier.graphicsLayer {
                                     val scale = if (index == touched) touchScale else 1f

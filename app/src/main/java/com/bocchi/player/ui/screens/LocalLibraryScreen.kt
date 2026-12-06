@@ -188,7 +188,9 @@ fun LocalLibraryScreen(
                     // is never underneath the strip. The shelves above keep the
                     // full width: padding the whole list cut their cards short
                     // of the screen edge instead of letting them peek off it.
-                    Box(Modifier.absolutePadding(right = if (stripShowing) 30.dp else 0.dp)) {
+                    // 26dp of strip plus the 8dp it is inset by, so a row ends
+                    // before the gutter rather than under it.
+                    Box(Modifier.absolutePadding(right = if (stripShowing) 34.dp else 0.dp)) {
                         SongRow(
                             song = song,
                             onClick = { onSongClick(sorted, index) },

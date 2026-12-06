@@ -228,6 +228,27 @@ adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 3
 shot "audit_row_tab_labels_effect.png"
 
+
+# --- the local library's letter index ---------------------------------------
+# The index is drawn down the edge of the local library and jumps the list when
+# a letter is pressed. The letters are found by their own text, so the check
+# does not depend on where the strip sits.
+log ""
+log "Local library letter index:"
+adb shell am force-stop $P >/dev/null 2>&1 || true
+adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1 || true
+sleep 16
+tap_text "Library" || true
+sleep 6
+shot audit_index_before.png
+if tap_label "A"; then
+  sleep 3
+  shot audit_index_after_A.png
+  log "  tapped A: psnr before/after = $(psnr audit_index_before.png audit_index_after_A.png)  (audit_index_before.png, audit_index_after_A.png)"
+else
+  log "  FAILED to find the letter A in the index"
+fi
+
 # --- combinations -----------------------------------------------------------
 # A look, a colour, corners and text size at once, in both languages. These are
 # the combinations that break, so they get their own frames and their own crash

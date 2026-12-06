@@ -87,7 +87,7 @@ Arabic, and saves screenshots.
 
 - Not a stream ripper. Spotify tracks are never downloaded.
 - No visualizer, and no vocal isolation.
-- Not on a store yet: test builds only, see Releases.
+- Not on an app store. Builds come from this repository's Releases, the current one is 1.0.0.
 - Spotify sign-in is not part of this release.
 
 ## Layout

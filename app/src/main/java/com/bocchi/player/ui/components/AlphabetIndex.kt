@@ -181,7 +181,9 @@ fun AlphabetIndex(
                 .width(26.dp)
                 .onSizeChanged { stripHeight = it.height },
             shape = RoundedCornerShape(13.dp),
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+            // Solid, not translucent: the strip is a gutter of its own, and a
+            // shelf card peeking underneath it showed through the letters.
+            color = MaterialTheme.colorScheme.surfaceVariant,
         ) {
             Box(
                 contentAlignment = Alignment.Center,

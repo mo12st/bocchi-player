@@ -447,6 +447,19 @@ internal fun inPageOrder(shown: List<String>, page: List<String>): Boolean {
 }
 
 
+/**
+ * The settings page a launch intent asked for, if any.
+ *
+ * The composition is not the activity's own scope, so the intent cannot be read
+ * from inside it; the activity reads it here on the way in, and the composition
+ * picks it up. Only the screenshot and audit runs set it, and only the two pages
+ * they photograph are recognised.
+ */
+internal object AuditLaunchScreen {
+    @Volatile
+    var requested: String? = null
+}
+
 class MainActivity : AppCompatActivity() {
     /**
      * Applies the look a screenshot run asked for, from the launch intent. It
@@ -455,6 +468,9 @@ class MainActivity : AppCompatActivity() {
      */
     private fun consumeLookExtras(intent: android.content.Intent?) {
         intent ?: return
+        // Read here, where the intent is, and picked up by the composition below:
+        // the page the audit asked for, if any.
+        AuditLaunchScreen.requested = intent.getStringExtra("bocchi_screen")
         intent.getStringExtra("bocchi_look")?.let { name ->
             runCatching { AppTheme.valueOf(name) }.getOrNull()?.let(AppSettings::setAppTheme)
         }
@@ -957,7 +973,7 @@ private fun BocchiApp(
     // The audit photographs the settings pages, which sit behind a tap. The
     // launch intent names the page; nothing else reads it, and a normal launch
     // names nothing.
-    val auditScreen = remember { intent?.getStringExtra("bocchi_screen") }
+    val auditScreen = remember { AuditLaunchScreen.requested }
     LaunchedEffect(auditScreen) {
         when (auditScreen) {
             "settings" -> viewModel.navigator.push(AppRoute.Settings)

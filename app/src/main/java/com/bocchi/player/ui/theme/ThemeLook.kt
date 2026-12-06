@@ -205,7 +205,7 @@ private fun blend(a: Color, b: Color, t: Float): Color = Color(
  * from the surface it reads worst on. [min] decides which ink: the text colour
  * for body copy, the softer one for a muted line.
  */
-private fun readableInk(preferred: Color, min: Float, vararg surfaces: Color): Color {
+private fun readableInk(preferred: Color, min: Float, surfaces: List<Color>): Color {
     if (surfaces.all { contrastOf(it, preferred) >= min }) return preferred
     var worst = surfaces.first()
     for (s in surfaces) if (contrastOf(s, preferred) < contrastOf(worst, preferred)) worst = s
@@ -217,7 +217,7 @@ private fun readableInk(preferred: Color, min: Float, vararg surfaces: Color): C
  * clears [min] against every surface it is drawn on. A hue is identity, so the
  * hue survives; only its lightness moves, and only when it has to.
  */
-private fun legibleAccent(accent: Color, min: Float, vararg surfaces: Color): Color {
+private fun legibleAccent(accent: Color, min: Float, surfaces: List<Color>): Color {
     if (surfaces.all { contrastOf(it, accent) >= min }) return accent
     var worst = surfaces.first()
     for (s in surfaces) if (contrastOf(s, accent) < contrastOf(worst, accent)) worst = s
@@ -239,12 +239,12 @@ private fun legibleAccent(accent: Color, min: Float, vararg surfaces: Color): Co
  * on a cream one. Nothing that already reads is touched.
  */
 fun ColorScheme.withReadableInk(): ColorScheme {
-    val accent = legibleAccent(primary, 3f, background, surface, surfaceVariant)
+    val accent = legibleAccent(primary, 3f, listOf(background, surface, surfaceVariant))
     return copy(
         primary = accent,
-        onPrimary = readableInk(onPrimary, 4.5f, accent),
-        onBackground = readableInk(onBackground, 4.5f, background),
-        onSurface = readableInk(onSurface, 4.5f, surface, surfaceVariant),
-        onSurfaceVariant = readableInk(onSurfaceVariant, 3.2f, background, surface, surfaceVariant),
+        onPrimary = readableInk(onPrimary, 4.5f, listOf(accent)),
+        onBackground = readableInk(onBackground, 4.5f, listOf(background)),
+        onSurface = readableInk(onSurface, 4.5f, listOf(surface, surfaceVariant)),
+        onSurfaceVariant = readableInk(onSurfaceVariant, 3.2f, listOf(background, surface, surfaceVariant)),
     )
 }

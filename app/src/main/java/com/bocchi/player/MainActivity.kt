@@ -445,9 +445,9 @@ internal fun inPageOrder(shown: List<String>, page: List<String>): Boolean {
 
 class MainActivity : AppCompatActivity() {
     /**
-     * Applies the look a screenshot run asked for, from the launch intent. Debug
-     * only: it exists so `ci/shots.sh` can set a look and shoot it, and so a
-     * theme can be photographed without a script tapping through Settings.
+     * Applies the look a screenshot run asked for, from the launch intent. It
+     * exists so `ci/shots.sh` can set a look and shoot it, and so a theme can be
+     * photographed without a script tapping through Settings.
      */
     private fun consumeLookExtras(intent: android.content.Intent?) {
         intent ?: return
@@ -480,11 +480,11 @@ class MainActivity : AppCompatActivity() {
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
-        // Screenshot runs only: the debug build can be told which look, corners,
-        // label case and heading size to open with, so CI can photograph the same
-        // screen in each one without driving the settings sheet. A release build
-        // ignores the extras entirely.
-        if (BuildConfig.DEBUG) consumeLookExtras(intent)
+        // The screenshot run photographs the same screen in each look, and it
+        // installs the release build, so these extras cannot be debug-only. They
+        // only set appearance preferences, and only when the launch intent names
+        // them, so a normal launch reads nothing and changes nothing.
+        consumeLookExtras(intent)
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()

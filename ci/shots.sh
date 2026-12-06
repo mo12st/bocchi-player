@@ -330,6 +330,16 @@ adb shell uiautomator dump /sdcard/ui2a.xml; adb pull /sdcard/ui2a.xml shots/ui2
 # the letter strip lives on, and nothing else in the script ever opens it with
 # the network up. The source-switch block at the end runs offline, where a tap
 # on another source lands on a sign-in page instead.
+# The stored source outlives the install, and a previous run leaves it on
+# Spotify: "Library" then opens a sign-in page instead of the phone's own
+# files, and the letter strip these next two shots exist for is not on it.
+# The chip carries the current source's name, so open it whatever it says and
+# pick Local.
+tap_text "Spotify" || tap_text "YouTube Music" || tap_text "Local" || true
+sleep 3
+tap_text "Local" || true
+sleep 4
+
 tap_text "Library" || true
 sleep 6
 shot_expect shots/02_local_library.png "Albums" 'tap_text "Library"'

@@ -235,19 +235,82 @@ shot "audit_row_tab_labels_effect.png"
 # does not depend on where the strip sits.
 log ""
 log "Local library letter index:"
+
+# The letter's own bounds, as "x1 y1 x2 y2", so the strip's side can be stated
+# as a fact instead of guessed from the picture.
+letter_bounds() {  # $1 = exact letter
+  dump_ui /tmp/ui_letter.xml || return 1
+  python3 - "$1" <<'PYPY'
+import re, sys
+want = sys.argv[1]
+xml = open('/tmp/ui_letter.xml', encoding='utf-8', errors='replace').read()
+for m in re.finditer(r'<node[^>]*>', xml):
+    node = m.group(0)
+    t = re.search(r'text="([^"]*)"', node)
+    b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+    if not t or not b:
+        continue
+    if t.group(1).strip() == want:
+        print(' '.join(b.groups()))
+        break
+PYPY
+}
+
+# Back to the phone's own files before anything here looks at the library. The
+# stored source outlives the install, and an earlier run leaves it on Spotify,
+# where "Library" opens a sign-in page that has no letter index on it at all.
+# The chip carries the current source's name, so open it whatever it says and
+# pick Local.
+force_local_source() {
+  tap_label "Home" || true
+  sleep 3
+  tap_label "Spotify" || tap_label "YouTube Music" || tap_label "Local" || true
+  sleep 3
+  tap_label "Local" || true
+  sleep 4
+}
+
+index_check() {  # $1 = frame prefix, $2 = side the strip belongs on
+  local wanted=$2
+  shot "${1}_before.png"
+  if tap_label "A"; then
+    sleep 3
+    shot "${1}_after_A.png"
+    log "  tapped A: psnr before/after = $(psnr "${1}_before.png" "${1}_after_A.png")  (${1}_before.png, ${1}_after_A.png)"
+  else
+    log "  FAILED to find the letter A in the index"
+  fi
+  local b; b=$(letter_bounds "A") || true
+  if [ -n "$b" ]; then
+    set -- $b
+    local mid=$(( ($1 + $3) / 2 ))
+    if [ "$mid" -lt 540 ]; then local side=left; else local side=right; fi
+    log "  letter A bounds=[$b] side=$side (wanted $wanted)"
+  else
+    log "  letter A not found in the dump, side not stated"
+  fi
+}
+
 adb shell am force-stop $P >/dev/null 2>&1 || true
 adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1 || true
 sleep 16
-tap_text "Library" || true
+force_local_source
+tap_label "Library" || true
 sleep 6
-shot audit_index_before.png
-if tap_label "A"; then
-  sleep 3
-  shot audit_index_after_A.png
-  log "  tapped A: psnr before/after = $(psnr audit_index_before.png audit_index_after_A.png)  (audit_index_before.png, audit_index_after_A.png)"
-else
-  log "  FAILED to find the letter A in the index"
-fi
+index_check audit_index right
+
+# The same strip in Arabic, where a right to left layout has to put it on the
+# other edge. This frame did not exist before, so the strip had only ever been
+# seen on the right.
+adb shell "cmd locale set-app-locales $P --locales ar-EG" >/dev/null 2>&1 || true
+adb shell am force-stop $P >/dev/null 2>&1 || true
+adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1 || true
+sleep 18
+force_local_source
+tap_label "المكتبة" || tap_label "Library" || true
+sleep 8
+index_check audit_index_ar left
+adb shell "cmd locale set-app-locales $P --locales en-US" >/dev/null 2>&1 || true
 
 # --- combinations -----------------------------------------------------------
 # A look, a colour, corners and text size at once, in both languages. These are

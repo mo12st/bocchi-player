@@ -54,10 +54,12 @@ object AppUpdateChecker {
     private const val CACHE_SUBDIR = "updates"
 
     // The list, not ".../releases/latest": GitHub's "latest" never returns a
-    // pre-release, and every test build is one, so a phone on 0.1.5 was told it
-    // was up to date while 0.1.6 sat on the releases page.
+    // pre-release, and every beta is one, so a phone on 0.1.5 was told it
+    // was up to date while 0.1.6 sat on the releases page. The repo is asked
+    // for by its current name, not the name it shipped under: a redirect
+    // answers for the old one only until somebody else claims it.
     private const val RELEASES_URL =
-        "https://api.github.com/repos/mo12st/bocchi-player/releases?per_page=30"
+        "https://api.github.com/repos/mo12st/Bocchi-The-Music-Player/releases?per_page=30"
 
     private val json = Json { ignoreUnknownKeys = true }
 

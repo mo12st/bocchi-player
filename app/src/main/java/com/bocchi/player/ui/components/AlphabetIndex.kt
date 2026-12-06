@@ -334,14 +334,6 @@ val ALPHABET_STRIP_CLEARANCE = 30.dp
  * the first song on that page.
  */
 @Composable
-/**
- * The lane the strip lives in: its own width, its gutter and a little air. A
- * list that carries a strip reserves this much on its end side, so the strip
- * sits in a lane of its own instead of on top of the outermost card. End, not
- * right: in a right to left layout the lane mirrors with the strip.
- */
-val AlphabetStripLane: Dp = 40.dp
-
 fun BoxScope.AlphabetStripOverlay(
     visible: Boolean,
     songs: List<Song>,

@@ -49,7 +49,7 @@ import com.bocchi.player.data.model.ShelfItem
 import com.bocchi.player.data.model.Song
 import com.bocchi.player.data.settings.LocalMusicSort
 import com.bocchi.player.data.sortedForLibrary
-import com.bocchi.player.ui.components.AlphabetStripLane
+import com.bocchi.player.ui.components.ALPHABET_STRIP_CLEARANCE
 import com.bocchi.player.ui.components.AlphabetIndex
 import com.bocchi.player.ui.components.MessageState
 import com.bocchi.player.ui.components.alphabetIndex
@@ -174,7 +174,7 @@ fun LocalLibraryScreen(
                     // them do: its own width plus its inset, on the side it is
                     // pinned to. Without this the outermost card sat under the
                     // strip, which is what the Arabic frame showed.
-                    Box(Modifier.absolutePadding(right = if (stripShowing) 34.dp else 0.dp)) {
+                    Box(Modifier.absolutePadding(right = if (stripShowing) ALPHABET_STRIP_CLEARANCE else 0.dp)) {
                         LibraryGridShelf(
                             shelf = shelf,
                             onItemClick = onShelfItemClick,

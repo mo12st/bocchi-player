@@ -4253,6 +4253,11 @@ private fun BocchiApp(
                                             )
                                         },
                                         contentPadding = listPadding,
+                                        // The local section's entries: Downloads, Local
+                                        // Music, Playlists, Liked songs. Without these
+                                        // the folder page had no way in from here.
+                                        links = libraryLinks(),
+                                        onLinkClick = onLibraryItemClick,
                                         extraShelves = rememberDeviceShelves(localSongs),
                                         onShelfItemClick = onLibraryItemClick,
                                         onShelfItemLongPress = onBrowseLongPress,

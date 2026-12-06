@@ -80,6 +80,14 @@ fun LocalLibraryScreen(
     /** The way into the folders page: artists, albums, playlists and directories. */
     onOpenFolders: (() -> Unit)? = null,
     /**
+     * The local section's own entries: Downloads, Local Music, Playlists, Liked
+     * songs, and whatever else the device can reach. The same list, drawn by the
+     * same composable, as the account library's — one library, one row style.
+     */
+    links: List<LibraryLink> = emptyList(),
+    /** Opens one of [links]. */
+    onLinkClick: (ShelfItem) -> Unit = {},
+    /**
      * The device's albums and artists, as the cards the rest of the app draws
      * for a collection. Empty when the tags name nothing worth a shelf, which
      * is what a folder of loose files looks like.
@@ -168,6 +176,12 @@ fun LocalLibraryScreen(
             // uses, so this page reads as a library rather than a file dump:
             // a phone's tags do name albums and artists, and until now the only
             // way to see them was to leave the tab for the folders page.
+            // The entries first, in the order the app has always listed them:
+            // what is on the phone, then the two things a person makes out of
+            // it, playlists and liked songs, each a tap away from here.
+            if (links.isNotEmpty()) {
+                item(key = "links") { LibraryLinkList(links = links, onClick = onLinkClick) }
+            }
             extraShelves.forEach { shelf ->
                 item(key = "shelf:${shelf.title}") {
                     // The shelves clear the strip the way the song rows below

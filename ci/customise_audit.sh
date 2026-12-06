@@ -369,7 +369,7 @@ adb shell am force-stop $P >/dev/null 2>&1 || true
 adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1 || true
 sleep 18
 open_local_library "المكتبة" "الألبومات" || true
-index_check audit_index_ar left
+index_check audit_index_ar right
 adb shell "cmd locale set-app-locales $P --locales en-US" >/dev/null 2>&1 || true
 
 # --- combinations -----------------------------------------------------------

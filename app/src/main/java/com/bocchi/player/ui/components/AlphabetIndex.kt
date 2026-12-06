@@ -352,10 +352,13 @@ fun BoxScope.AlphabetStripOverlay(
     AnimatedVisibility(
         visible = show,
         modifier = Modifier
-            .align(
-                if (LocalLayoutDirection.current == LayoutDirection.Rtl) Alignment.BottomStart else Alignment.BottomEnd,
-            )
-            .absolutePadding(top = topInset, right = 8.dp, bottom = bottomInset),
+            // End, not Start: in a right to left layout the start of the line
+            // is the right edge, so asking for Start put the strip on the
+            // right in Arabic as well, on top of an artist card. End mirrors
+            // on its own, and so does the gutter, which has to be `end` and
+            // not an absolute right.
+            .align(Alignment.BottomEnd)
+            .padding(top = topInset, end = 8.dp, bottom = bottomInset),
         enter = fadeIn(tween(170)) + slideInHorizontally(tween(190)) { it / 2 },
         exit = fadeOut(tween(150)) + slideOutHorizontally(tween(170)) { it / 2 },
     ) {

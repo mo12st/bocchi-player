@@ -361,16 +361,56 @@ sleep 3
 tap_text "Local" || true
 sleep 4
 
+
+# The folder page is the only screen with a Folders tab, so that is what
+# proves we are on it. Tapping "Local Music" from a scrolled library used to
+# land nowhere, and the folder-page frames came out as the library instead:
+# the shot looked fine, the page was wrong. So: scroll to the top first, tap,
+# then require the folder page's own tab row before going on. Three tries.
+open_folder_page() {  # $1 = folder label, $2 = a label only the folder page has
+  local label=$1 proof=$2 tries=0
+  while [ "$tries" -lt 3 ]; do
+    tries=$((tries + 1))
+    adb shell input swipe 540 600 540 1900 200 >/dev/null 2>&1; sleep 1
+    adb shell input swipe 540 600 540 1900 200 >/dev/null 2>&1; sleep 2
+    tap_text "$label" || true
+    sleep 8
+    dump_ui /tmp/ui_folder_try.xml || true
+    if grep -q "text=\"$proof\"" /tmp/ui_folder_try.xml 2>/dev/null; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# The top of the library, where the local section's own entries live. The
+# library scrolls, and every other frame of it is taken further down, so this
+# one starts at the top and says so in the report.
+library_top() {  # $1 = file name, $2 = a label that has to be there
+  adb shell input swipe 540 600 540 1900 200 >/dev/null 2>&1; sleep 1
+  adb shell input swipe 540 600 540 1900 200 >/dev/null 2>&1; sleep 2
+  adb exec-out screencap -p > "shots/$1"
+  dump_ui "shots/ui_${1%.png}.xml" || true
+  if grep -q "text=\"$2\"" "shots/ui_${1%.png}.xml" 2>/dev/null; then
+    echo "ok   shots/$1  [$2]" >> shots/shot_check.txt
+  else
+    echo "MISS shots/$1  wanted [$2] not on screen" >> shots/shot_check.txt
+  fi
+}
+
 tap_text "Library" || true
 sleep 6
 shot_expect shots/02_local_library.png "Albums" 'tap_text "Library"'
 dump_ui shots/ui_local_library.xml || true
+# Playlists and Liked Songs sit at the top of the library's local section, and
+# every other frame of this page is taken further down, so this one is taken
+# from the top with the two entries named in the check.
+library_top 02_local_library_top.png "Liked Songs"
 # The Local Music folder page: the whole device under its Songs/Artists/Albums/
 # Playlists/Folders tabs. This is the page the letter strip was reported to ride
 # up over, so it is shot, and the strip's first letter is measured against the
 # tab row.
-tap_text "Local Music" || true
-sleep 8
+open_folder_page "Local Music" "Folders" || true
 adb exec-out screencap -p > shots/05_local_folder_page.png
 adb shell uiautomator dump /sdcard/ui_folder.xml; adb pull /sdcard/ui_folder.xml shots/ui_local_folder.xml || true
 index_bounds shots/ui_local_folder.xml local_folder_en "Songs"
@@ -467,8 +507,7 @@ shot_expect shots/04f_arabic_library.png "الألبومات" 'tap_text "الم�
 
 # The same folder page in Arabic: the strip belongs on the left edge there, and
 # the frame is the proof of which side it landed on.
-tap_text "الموسيقى اللي على الجهاز" || tap_text "Local Music" || true
-sleep 9
+open_folder_page "الموسيقى اللي على الجهاز" "الفولدرات" || true
 adb exec-out screencap -p > shots/05_local_folder_page_ar.png
 adb shell uiautomator dump /sdcard/ui_folder_ar.xml; adb pull /sdcard/ui_folder_ar.xml shots/ui_local_folder_ar.xml || true
 index_bounds shots/ui_local_folder_ar.xml local_folder_ar "الأغاني"

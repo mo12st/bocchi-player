@@ -256,18 +256,82 @@ for m in re.finditer(r'<node[^>]*>', xml):
 PYPY
 }
 
-# Back to the phone's own files before anything here looks at the library. The
-# stored source outlives the install, and an earlier run leaves it on Spotify,
-# where "Library" opens a sign-in page that has no letter index on it at all.
-# The chip carries the current source's name, so open it whatever it says and
-# pick Local.
-force_local_source() {
-  tap_label "Home" || true
-  sleep 3
-  tap_label "Spotify" || tap_label "YouTube Music" || tap_label "Local" || true
-  sleep 3
-  tap_label "Local" || true
-  sleep 4
+# The library's source is a stored preference, not UI state: `home_source`
+# in the app's own bocchi_settings.xml. The old version of this tapped the
+# chip and the sheet and trusted that it worked. When it did not, every
+# index frame in a run was of Spotify's sign-in page, and the audit said
+# "FAILED to find the letter A" instead of saying why. So: write the
+# preference the app actually reads, then prove it took by dumping the UI
+# and looking for the local library's own tab row. Three tries, then say so
+# and leave a frame behind.
+pref_set() {  # $1 = key, $2 = value. Needs adb root: the app is a release build.
+  local key=$1 val=$2 file="/data/data/$P/shared_prefs/bocchi_settings.xml"
+  adb root >/dev/null 2>&1 || return 1
+  adb wait-for-device; sleep 2
+  adb shell "cat $file" 2>/dev/null | tr -d '\r' > /tmp/prefs_in.xml
+  [ -s /tmp/prefs_in.xml ] || printf '%s\n' '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>' '<map>' '</map>' > /tmp/prefs_in.xml
+  python3 - "$key" "$val" <<'PYPY' || return 1
+import re, sys
+key, val = sys.argv[1], sys.argv[2]
+s = open('/tmp/prefs_in.xml', encoding='utf-8', errors='replace').read()
+entry = '<string name="%s">%s</string>' % (key, val)
+pat = re.compile(r'<string name="%s">[^<]*</string>' % re.escape(key))
+if pat.search(s):
+    s = pat.sub(entry, s, count=1)
+elif '</map>' in s:
+    s = s.replace('</map>', '    ' + entry + '\n</map>', 1)
+else:
+    s = s.rstrip() + '\n' + entry + '\n'
+open('/tmp/prefs_out.xml', 'w', encoding='utf-8').write(s)
+PYPY
+  adb shell "mkdir -p /data/data/$P/shared_prefs" >/dev/null 2>&1 || true
+  adb push /tmp/prefs_out.xml /data/local/tmp/prefs.xml >/dev/null 2>&1 || return 1
+  adb shell "cat /data/local/tmp/prefs.xml > $file" >/dev/null 2>&1 || return 1
+  local uid; uid=$(adb shell "stat -c %u /data/data/$P" | tr -d '\r')
+  if [ -n "$uid" ]; then
+    adb shell "chown $uid:$uid $file; chmod 660 $file" >/dev/null 2>&1 || true
+  fi
+  adb shell "cat $file" 2>/dev/null | grep -q "name=\"$key\">$val<"
+}
+
+ui_has() {  # $1 = exact label that has to be on screen
+  dump_ui /tmp/ui.xml || return 1
+  python3 - "$1" <<'PYPY'
+import re, sys
+want = sys.argv[1]
+xml = open('/tmp/ui.xml', encoding='utf-8', errors='replace').read()
+for m in re.finditer(r'<node[^>]*>', xml):
+    t = re.search(r'text="([^"]*)"', m.group(0))
+    if t and t.group(1).strip() == want:
+        sys.exit(0)
+sys.exit(1)
+PYPY
+}
+
+# Open the library on the phone's own files, and do not go on until a dump
+# shows the local library's tab row. $1 = the Library tab's label in this
+# locale, $2 = a label only the local library carries.
+open_local_library() {
+  local libtab=$1 expect=$2 tries=0
+  while [ "$tries" -lt 3 ]; do
+    tries=$((tries + 1))
+    if ! pref_set home_source local; then
+      log "  source: could not write home_source - no adb root on this image, and a release build has no run-as"
+      return 1
+    fi
+    adb shell am force-stop $P >/dev/null 2>&1 || true
+    adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1 || true
+    sleep 14
+    tap_label "$libtab" || true
+    sleep 6
+    if ui_has "$expect"; then
+      log "  source: local, library open (home_source written, tab row seen, try $tries)"
+      return 0
+    fi
+    shot "audit_source_try${tries}.png"
+    log "  source: not the local library on try $tries (shots/audit_source_try${tries}.png)"
+  done
+  return 1
 }
 
 index_check() {  # $1 = frame prefix, $2 = side the strip belongs on
@@ -294,9 +358,7 @@ index_check() {  # $1 = frame prefix, $2 = side the strip belongs on
 adb shell am force-stop $P >/dev/null 2>&1 || true
 adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1 || true
 sleep 16
-force_local_source
-tap_label "Library" || true
-sleep 6
+open_local_library "Library" "Albums" || true
 index_check audit_index right
 
 # The same strip in Arabic, where a right to left layout has to put it on the
@@ -306,9 +368,7 @@ adb shell "cmd locale set-app-locales $P --locales ar-EG" >/dev/null 2>&1 || tru
 adb shell am force-stop $P >/dev/null 2>&1 || true
 adb shell am start -n $P/com.bocchi.player.MainActivity >/dev/null 2>&1 || true
 sleep 18
-force_local_source
-tap_label "المكتبة" || tap_label "Library" || true
-sleep 8
+open_local_library "المكتبة" "الألبومات" || true
 index_check audit_index_ar left
 adb shell "cmd locale set-app-locales $P --locales en-US" >/dev/null 2>&1 || true
 

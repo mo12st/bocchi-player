@@ -228,12 +228,15 @@ fun AlphabetIndex(
             ) {
                 // 13dp a letter while the strip has the room; squeezed to fit
                 // the height it was given when it does not, never below 10dp.
-                val rowHeight = if (maxHeight.isFinite()) {
+                val rowHeight = if (maxHeight != Dp.Infinity) {
                     ((maxHeight - 10.dp) / letters.size).coerceIn(10.dp, 13.dp)
                 } else {
                     13.dp
                 }
                 val letterSize = if (rowHeight < 12.dp) 9.sp else 10.sp
+                // Text measures its leading in sp, not dp, so the row height
+                // goes through the density rather than being read as one.
+                val rowLeading = with(LocalDensity.current) { rowHeight.toSp() }
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.padding(vertical = 5.dp),
@@ -249,7 +252,7 @@ fun AlphabetIndex(
                             Text(
                                 text = letter,
                                 fontSize = letterSize,
-                                lineHeight = rowHeight,
+                                lineHeight = rowLeading,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                 textAlign = TextAlign.Center,
                                 color = if (active) {

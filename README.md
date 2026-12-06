@@ -68,6 +68,19 @@ is coral. The launcher icon is the same three waves on a Midnight Ink rounded sq
 
 Classic is the app as it was, so nothing changes until you pick another look.
 
+### The four looks
+
+<p align="center">
+  <img src="docs/screenshots/look-classic.png" alt="Classic" width="200">
+  <img src="docs/screenshots/look-paper.png" alt="Paper" width="200">
+  <img src="docs/screenshots/look-glass.png" alt="Deep Glass" width="200">
+  <img src="docs/screenshots/look-poster.png" alt="Poster" width="200">
+</p>
+
+<p align="center">
+  <sub>Classic, Paper, Deep Glass and Poster, the same colour theme on each.</sub>
+</p>
+
 ## Build
 
 You need JDK 17 and the Android SDK.

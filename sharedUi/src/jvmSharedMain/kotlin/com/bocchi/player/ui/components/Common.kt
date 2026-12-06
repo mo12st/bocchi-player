@@ -95,6 +95,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.bocchi.player.ui.theme.LocalArtShape
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.bocchi.player.data.model.ROW_ART_PX
@@ -566,8 +567,12 @@ private fun SongRowContent(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .matchParentSize()
-                        .clip(RoundedCornerShape(8.dp))
-                        .thumbnailBorder(RoundedCornerShape(8.dp))
+                        // The cover shape setting reaches the list rows too, not
+                        // only Home's cards: a circle picked in Settings that
+                        // leaves every row square reads as a setting that does
+                        // nothing.
+                        .clip(LocalArtShape.current)
+                        .thumbnailBorder(LocalArtShape.current)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
                 if (searchPlayingStyle && isCurrent && isPlaying) {

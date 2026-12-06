@@ -123,6 +123,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.bocchi.player.ui.theme.LocalThickProgress
 import androidx.compose.ui.unit.sp
 import com.bocchi.player.ui.components.LINE_FADE
 import com.bocchi.player.ui.graphics.fadingEdges
@@ -777,8 +778,10 @@ internal fun VolumeRow(
             value = value(),
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
-            idleHeight = 6.dp,
-            activeHeight = 10.dp,
+            // The progress weight setting reaches the volume slider as well as
+            // the scrubber: it is the same control drawn twice.
+            idleHeight = if (LocalThickProgress.current) 10.dp else 6.dp,
+            activeHeight = if (LocalThickProgress.current) 16.dp else 10.dp,
             modifier = Modifier.weight(1f),
             vibrant = ink != null,
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),

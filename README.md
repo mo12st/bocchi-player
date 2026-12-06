@@ -94,7 +94,6 @@ Arabic, and saves screenshots.
 - `shared/`, `sharedUi/` shared logic and screens
 - `wearos/`, `tv/` companion apps
 - `backend/`, `web/` services and site
-- `aria/` the source of Aria, the app that came before this one. It is not built here.
 - `ci/` the backlog, the plan and the device test scripts
 - `docs/` the branding and the screenshots used here
 

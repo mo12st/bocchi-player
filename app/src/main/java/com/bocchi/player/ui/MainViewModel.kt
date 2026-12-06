@@ -118,6 +118,7 @@ import com.bocchi.player.playback.DirectSourceGate
 import com.bocchi.player.playback.contextEntryKey
 import com.bocchi.player.playback.StreamChoice
 import com.bocchi.player.ui.screens.CACHE_FOLDER_BROWSE_ID
+import com.bocchi.player.ui.screens.LOCAL_PLAYLISTS_BROWSE_ID
 import com.bocchi.player.data.LocalGroup
 import com.bocchi.player.data.LocalGroups
 import com.bocchi.player.data.OfflinePlaylists
@@ -3746,7 +3747,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             browseId == "local:downloads" ->
                 nonEmpty(Downloads.getDownloadedSongs(context)) { "No downloaded tracks" }
             browseId == CACHE_FOLDER_BROWSE_ID -> cachedSongsState()
-            browseId == "local:all" -> if (!LocalMediaRepository.hasStoragePermission(context)) {
+            // The Library page's Playlists row opens the Local Music folder page on
+            // its Playlists tab, so the page is the same page and reads its tracks
+            // from the same place.
+            browseId == "local:all" || browseId == LOCAL_PLAYLISTS_BROWSE_ID -> if (!LocalMediaRepository.hasStoragePermission(context)) {
                 UiState.Error(text(R.string.storage_required_read))
             } else {
                 nonEmpty(LocalMediaRepository.getLocalMusic(context)) { text(R.string.no_local_audio_found) }

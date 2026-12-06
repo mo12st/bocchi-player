@@ -180,8 +180,15 @@ enum class LocalFolderTab {
  * playlist appear to select unrelated albums.
  */
 @Stable
-class LocalFolderState {
-    var tab by mutableStateOf(LocalFolderTab.SONGS)
+class LocalFolderState(
+    /**
+     * Which reading the page opens on. The Library page's Playlists row opens
+     * this same page already on its Playlists tab, rather than making a person
+     * open the folder and then find the tab.
+     */
+    initialTab: LocalFolderTab = LocalFolderTab.SONGS,
+) {
+    var tab by mutableStateOf(initialTab)
 
     var selectedIds by mutableStateOf<Set<String>>(emptySet())
         private set

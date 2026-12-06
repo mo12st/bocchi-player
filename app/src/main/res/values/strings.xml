@@ -1288,6 +1288,8 @@
     <string name="spotify_import_unmatched">%1$d songs weren\'t found on YouTube Music</string>
     <string name="local_playlist_subtitle">%1$d songs · On this device</string>
     <!-- Local Music's own playlists and folders: the offline player. -->
+    <string name="playlists_local_subtitle">Made on this device</string>
+    <string name="liked_local_subtitle">Songs you liked</string>
     <string name="folders">Folders</string>
     <string name="folder">Folder</string>
     <string name="no_local_folders">No folders with music in them</string>

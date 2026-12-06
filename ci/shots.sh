@@ -87,6 +87,27 @@ print(best[1], best[2])
 PY
 }
 
+# Where the strip's first letter sits against the tab row, in numbers: a fix to
+# its position can then be checked instead of argued about.
+index_bounds() {  # $1 = xml, $2 = frame label, $3 = tab label
+  python3 - "$1" "$2" "$3" >> shots/local_folder_index.txt <<'PYPY'
+import re, sys
+path, label, tab = sys.argv[1], sys.argv[2], sys.argv[3]
+xml = open(path, encoding='utf-8', errors='replace').read()
+def bounds_for(want):
+    for m in re.finditer(r'<node[^>]*>', xml):
+        node = m.group(0)
+        t = re.search(r'text="([^"]*)"', node)
+        b = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node)
+        if t and b and t.group(1).strip() == want:
+            return b.groups()
+    return None
+for name in (tab, 'A'):
+    got = bounds_for(name)
+    print(f"{label} {name!r} bounds={got}")
+PYPY
+}
+
 tap_text() {  # $1 = text, optional $2 = min y percentage
   local xy
   xy=$(tap_node "$1" "${2:-0}") || return 1
@@ -344,6 +365,17 @@ tap_text "Library" || true
 sleep 6
 shot_expect shots/02_local_library.png "Albums" 'tap_text "Library"'
 dump_ui shots/ui_local_library.xml || true
+# The Local Music folder page: the whole device under its Songs/Artists/Albums/
+# Playlists/Folders tabs. This is the page the letter strip was reported to ride
+# up over, so it is shot, and the strip's first letter is measured against the
+# tab row.
+tap_text "Local Music" || true
+sleep 8
+adb exec-out screencap -p > shots/05_local_folder_page.png
+adb shell uiautomator dump /sdcard/ui_folder.xml; adb pull /sdcard/ui_folder.xml shots/ui_local_folder.xml || true
+index_bounds shots/ui_local_folder.xml local_folder_en "Songs"
+adb shell input keyevent 4; sleep 3
+
 tap_text "Home" || true
 sleep 4
 
@@ -432,6 +464,15 @@ adb shell uiautomator dump /sdcard/ui_ar.xml; adb pull /sdcard/ui_ar.xml shots/u
 tap_text "المكتبة" || tap_text "Library" || true
 sleep 10
 shot_expect shots/04f_arabic_library.png "الألبومات" 'tap_text "المكتبة"; sleep 6'
+
+# The same folder page in Arabic: the strip belongs on the left edge there, and
+# the frame is the proof of which side it landed on.
+tap_text "الموسيقى اللي على الجهاز" || tap_text "Local Music" || true
+sleep 9
+adb exec-out screencap -p > shots/05_local_folder_page_ar.png
+adb shell uiautomator dump /sdcard/ui_folder_ar.xml; adb pull /sdcard/ui_folder_ar.xml shots/ui_local_folder_ar.xml || true
+index_bounds shots/ui_local_folder_ar.xml local_folder_ar "الأغاني"
+adb shell input keyevent 4; sleep 3
 # Explore in Arabic: the source control under the search field has to read as
 # one control, with the selected pill sitting over its own label rather than on
 # an empty slot at the other end.

@@ -3,8 +3,10 @@ package com.bocchi.player.ui.screens
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Lan
 import androidx.compose.material.icons.rounded.Storage
@@ -18,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bocchi.player.R
 import com.bocchi.player.sharedui.resources.Res
 import com.bocchi.player.sharedui.resources.spotify_logo
+import com.bocchi.player.data.OfflinePlaylists
 import com.bocchi.player.data.model.ShelfItem
 import com.bocchi.player.data.settings.AppSettings
 import com.bocchi.player.download.Downloads
@@ -63,6 +66,23 @@ fun libraryLinks(): List<LibraryLink> {
             stringResource(R.string.local_music),
             stringResource(R.string.audio_files_on_device),
             "local:all",
+        ),
+        // The two things a person makes out of those files, one tap from the
+        // Library page itself: the playlists they built and the songs they
+        // liked. Both open pages that already exist — the folder page's
+        // Playlists tab for the first, the Liked page for the second — so this
+        // is a second way in, not a second place they live.
+        link(
+            stringResource(R.string.playlists),
+            stringResource(R.string.playlists_local_subtitle),
+            LOCAL_PLAYLISTS_BROWSE_ID,
+            icon = Icons.AutoMirrored.Rounded.QueueMusic,
+        ),
+        link(
+            stringResource(R.string.auto_liked),
+            stringResource(R.string.liked_local_subtitle),
+            OfflinePlaylists.PREFIX + OfflinePlaylists.LIKED_ID,
+            icon = Icons.Rounded.Favorite,
         ),
         // Opt-in from Settings → Storage: what the song cache is holding from
         // YouTube and JioSaavn. See [com.bocchi.player.playback.AudioCache.cachedSongs].
@@ -126,6 +146,7 @@ fun libraryDeviceItems(downloadedReleases: List<SavedCollection>): List<ShelfIte
 fun deviceFolderIcon(browseId: String): ImageVector? = when (browseId) {
     "local:downloads" -> Icons.Rounded.Download
     "local:all" -> Icons.Rounded.Folder
+    LOCAL_PLAYLISTS_BROWSE_ID -> Icons.AutoMirrored.Rounded.QueueMusic
     CACHE_FOLDER_BROWSE_ID -> Icons.Rounded.Storage
     com.bocchi.player.data.webdav.WebDavConfig.BROWSE_ID -> Icons.Rounded.Cloud
     com.bocchi.player.data.smb.SmbConfig.BROWSE_ID -> Icons.Rounded.Lan
@@ -137,6 +158,16 @@ const val SPOTIFY_BROWSE_ID = "app:spotify"
 
 /** The Cached songs folder's page id — one of the `local:` device folders. */
 const val CACHE_FOLDER_BROWSE_ID = "local:cache"
+
+/**
+ * The playlists a person made on this device, opened as a page of their own.
+ *
+ * It is the Local Music folder page with its Playlists tab already showing, not
+ * a separate page: the same list, the same cards, the same New playlist action.
+ * The Library page links straight to it so playlists are not only reachable by
+ * going into the folder and then across to a tab.
+ */
+const val LOCAL_PLAYLISTS_BROWSE_ID = "local:playlists"
 
 /**
  * The phone's way in to Replay: its row of headline cards, placeholders for

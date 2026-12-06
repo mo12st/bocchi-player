@@ -1303,6 +1303,8 @@
     <string name="spotify_import_done">اتستورد ‘%1$s’</string>
     <string name="spotify_import_unmatched">%1$d أغنية ماتلاقتش على YouTube Music</string>
     <string name="local_playlist_subtitle">%1$d أغنية · على الجهاز ده</string>
+    <string name="playlists_local_subtitle">اتعملت على الجهاز ده</string>
+    <string name="liked_local_subtitle">الأغاني اللي عجبتك</string>
     <string name="folders">الفولدرات</string>
     <string name="folder">فولدر</string>
     <string name="no_local_folders">مفيش فولدرات فيها موسيقى</string>

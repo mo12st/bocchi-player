@@ -206,6 +206,7 @@ import com.bocchi.player.ui.screens.libraryDeviceItems
 import com.bocchi.player.ui.screens.SPOTIFY_BROWSE_ID
 import com.bocchi.player.ui.screens.libraryLinks
 import com.bocchi.player.ui.screens.CACHE_FOLDER_BROWSE_ID
+import com.bocchi.player.ui.screens.LOCAL_PLAYLISTS_BROWSE_ID
 import com.bocchi.player.ui.screens.ListenTogetherScreen
 import com.bocchi.player.ui.screens.PartyServerEditor
 import com.bocchi.player.ui.screens.SignatureApiEditor
@@ -3480,7 +3481,7 @@ private fun BocchiApp(
                                 // The whole device: the one folder that is an offline
                                 // player in its own right, with playlists of its own
                                 // and the directories the files are kept in.
-                                val isDevice = page.browseId == "local:all"
+                                val isDevice = page.browseId == "local:all" || page.browseId == LOCAL_PLAYLISTS_BROWSE_ID
                                 val folderSongs = (page.songs as? UiState.Success)?.data.orEmpty()
                                 // Only the Downloads folder has releases behind it: Local
                                 // Music is files this app never asked for, so there is
@@ -3492,7 +3493,17 @@ private fun BocchiApp(
                                     if (isDownloads) Downloads.collectionsAmong(folderSongs) else emptyList()
                                 }
                                 LocalFolder(
-                                    state = localFolderStates.getOrPut(page.browseId) { LocalFolderState() },
+                                    state = localFolderStates.getOrPut(page.browseId) {
+                                        // The Library page's Playlists row opens this page on
+                                        // its Playlists tab; every other way in opens on Songs.
+                                        LocalFolderState(
+                                            initialTab = if (page.browseId == LOCAL_PLAYLISTS_BROWSE_ID) {
+                                                LocalFolderTab.PLAYLISTS
+                                            } else {
+                                                LocalFolderTab.SONGS
+                                            },
+                                        )
+                                    },
                                     sort = folderSortOf(page.browseId),
                                     viewType = folderViewTypeOf(page.browseId),
                                     collections = downloadCollections,

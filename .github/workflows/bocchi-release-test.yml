@@ -36,6 +36,9 @@ jobs:
   shots:
     needs: build
     runs-on: ubuntu-latest
+    # The screenshots and then the customisation audit, on one emulator: the
+    # audit reuses the onboarding that the screenshot run has already cleared.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -64,7 +67,9 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          script: bash ci/shots.sh
+          script: |
+            bash ci/shots.sh
+            bash ci/customise_audit.sh || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

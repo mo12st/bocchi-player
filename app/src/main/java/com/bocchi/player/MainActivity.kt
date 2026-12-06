@@ -166,6 +166,9 @@ import kotlinx.coroutines.withContext
 import com.bocchi.player.data.model.durationMillis
 import com.bocchi.player.data.scrobbling.LastFM
 import com.bocchi.player.data.settings.AppSettings
+import com.bocchi.player.data.settings.ArtShape
+import com.bocchi.player.data.settings.ProgressStyle
+import com.bocchi.player.data.settings.StartScreen
 import com.bocchi.player.data.settings.AppTextScale
 import com.bocchi.player.data.settings.AppTheme
 import com.bocchi.player.data.settings.LookCorners
@@ -206,6 +209,7 @@ import com.bocchi.player.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.bocchi.player.ui.screens.ListenTogetherScreen
 import com.bocchi.player.ui.screens.PartyServerEditor
 import com.bocchi.player.ui.screens.SignatureApiEditor
+import com.bocchi.player.ui.screens.SettingsCategory
 import com.bocchi.player.ui.screens.SettingsScreen
 import com.bocchi.player.ui.screens.SourceEditorAlert
 import com.bocchi.player.ui.screens.SourcesScreen
@@ -468,6 +472,24 @@ class MainActivity : AppCompatActivity() {
         }
         intent.getStringExtra("bocchi_contrast")?.let { name ->
             AppSettings.setHighContrast(name == "ON")
+        }
+        // The customisation audit drives the rows that have no look equivalent:
+        // each one sets the same flow its Settings row sets, so a shot after
+        // this launch is a shot with that control where the row would put it.
+        intent.getStringExtra("bocchi_art")?.let { name ->
+            runCatching { ArtShape.valueOf(name) }.getOrNull()?.let(AppSettings::setArtShape)
+        }
+        intent.getStringExtra("bocchi_progress")?.let { name ->
+            runCatching { ProgressStyle.valueOf(name) }.getOrNull()?.let(AppSettings::setProgressStyle)
+        }
+        intent.getStringExtra("bocchi_tabs")?.let { name ->
+            AppSettings.setTabLabels(name != "OFF")
+        }
+        intent.getStringExtra("bocchi_start")?.let { name ->
+            runCatching { StartScreen.valueOf(name) }.getOrNull()?.let(AppSettings::setStartScreen)
+        }
+        intent.getStringExtra("bocchi_mini_tap")?.let { name ->
+            runCatching { MiniPlayerTap.valueOf(name) }.getOrNull()?.let(AppSettings::setMiniPlayerTap)
         }
     }
 
@@ -932,6 +954,16 @@ private fun BocchiApp(
     // [AppNavigator]. Whatever was opened last is what is on screen, and back
     // (the gesture or the bar's button alike) undoes exactly that.
     val navigator = viewModel.navigator
+    // The audit photographs the settings pages, which sit behind a tap. The
+    // launch intent names the page; nothing else reads it, and a normal launch
+    // names nothing.
+    val auditScreen = remember { intent?.getStringExtra("bocchi_screen") }
+    LaunchedEffect(auditScreen) {
+        when (auditScreen) {
+            "settings" -> viewModel.navigator.push(AppRoute.Settings)
+            "appearance" -> viewModel.navigator.push(AppRoute.SettingsSection(SettingsCategory.APPEARANCE))
+        }
+    }
     val detailStack by viewModel.detailStack.collectAsStateWithLifecycle()
     val topEntry = navigator.visibleEntry(detailStack.size)
     // An artist's open shelf is drawn by the artist page itself, so it is not a

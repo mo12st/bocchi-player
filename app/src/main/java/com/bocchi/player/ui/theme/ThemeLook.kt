@@ -147,3 +147,104 @@ fun lookScheme(base: ColorScheme, look: ThemeLook): ColorScheme {
         outline = look.outline ?: base.outline,
     )
 }
+
+/*
+ * Readability, derived from the surface rather than trusted from the palette.
+ *
+ * A colour theme names one set of text colours for one background. A look can
+ * swap the background and the cards underneath those colours without touching
+ * them, and the two choices are independent: any colour theme can sit on any
+ * look. So a pair that reads perfectly in one combination can be white on cream
+ * in another — which is how a Settings page can lose its own labels.
+ *
+ * These three functions close that hole at the one place every scheme passes
+ * through. A colour that already reads is left exactly as the palette wrote it;
+ * only a colour that does not read is replaced, by one derived from the surface
+ * it is actually drawn on.
+ */
+
+/** Perceived lightness, 0 for black and 1 for white, as WCAG defines it. */
+private fun Color.lightness(): Float {
+    fun c(u: Float): Float =
+        if (u <= 0.03928f) u / 12.92f else Math.pow(((u + 0.055) / 1.055).toDouble(), 2.4).toFloat()
+    return 0.2126f * c(red) + 0.7152f * c(green) + 0.0722f * c(blue)
+}
+
+private fun contrastOf(a: Color, b: Color): Float {
+    val la = a.lightness()
+    val lb = b.lightness()
+    val hi = if (la > lb) la else lb
+    val lo = if (la > lb) lb else la
+    return (hi + 0.05f) / (lo + 0.05f)
+}
+
+/** The ink a surface asks for: near-black on a light one, near-white on a dark one. */
+private fun inkFor(surface: Color): Color =
+    if (surface.lightness() > 0.42f) Color(0xFF111111) else Color(0xFFF6F6F3)
+
+/** [inkFor] pulled a quarter of the way back toward the surface, for muted text. */
+private fun mutedInkFor(surface: Color): Color {
+    val ink = inkFor(surface)
+    return Color(
+        red = ink.red * 0.75f + surface.red * 0.25f,
+        green = ink.green * 0.75f + surface.green * 0.25f,
+        blue = ink.blue * 0.75f + surface.blue * 0.25f,
+        alpha = 1f,
+    )
+}
+
+private fun blend(a: Color, b: Color, t: Float): Color = Color(
+    red = a.red * (1f - t) + b.red * t,
+    green = a.green * (1f - t) + b.green * t,
+    blue = a.blue * (1f - t) + b.blue * t,
+    alpha = a.alpha,
+)
+
+/**
+ * [preferred] when it reads on every one of [surfaces]; otherwise an ink taken
+ * from the surface it reads worst on. [min] decides which ink: the text colour
+ * for body copy, the softer one for a muted line.
+ */
+private fun readableInk(preferred: Color, min: Float, vararg surfaces: Color): Color {
+    if (surfaces.all { contrastOf(it, preferred) >= min }) return preferred
+    var worst = surfaces.first()
+    for (s in surfaces) if (contrastOf(s, preferred) < contrastOf(worst, preferred)) worst = s
+    return if (min >= 4f) inkFor(worst) else mutedInkFor(worst)
+}
+
+/**
+ * The accent kept, but made to read: stepped toward the surface's ink until it
+ * clears [min] against every surface it is drawn on. A hue is identity, so the
+ * hue survives; only its lightness moves, and only when it has to.
+ */
+private fun legibleAccent(accent: Color, min: Float, vararg surfaces: Color): Color {
+    if (surfaces.all { contrastOf(it, accent) >= min }) return accent
+    var worst = surfaces.first()
+    for (s in surfaces) if (contrastOf(s, accent) < contrastOf(worst, accent)) worst = s
+    val toward = inkFor(worst)
+    var out = accent
+    repeat(16) {
+        out = blend(out, toward, 0.14f)
+        if (contrastOf(worst, out) >= min) return out
+    }
+    return toward
+}
+
+/**
+ * Every text colour checked against the surface it is actually drawn on.
+ *
+ * Applied after the look has laid its surfaces over the palette, so it covers
+ * the page background, the cards and the muted lines alike, and it covers the
+ * accent too — a light accent on a paper page is the same failure as grey text
+ * on a cream one. Nothing that already reads is touched.
+ */
+fun ColorScheme.withReadableInk(): ColorScheme {
+    val accent = legibleAccent(primary, 3f, background, surface, surfaceVariant)
+    return copy(
+        primary = accent,
+        onPrimary = readableInk(onPrimary, 4.5f, accent),
+        onBackground = readableInk(onBackground, 4.5f, background),
+        onSurface = readableInk(onSurface, 4.5f, surface, surfaceVariant),
+        onSurfaceVariant = readableInk(onSurfaceVariant, 3.2f, background, surface, surfaceVariant),
+    )
+}

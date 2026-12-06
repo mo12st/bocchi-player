@@ -364,7 +364,11 @@ fun BocchiTheme(
     // Paper is a page and Poster is printed, whatever the system says.
     val dark = look.dark ?: darkTheme
     val scheme = remember(dark, colorTheme, customHue, appTheme, highContrast) {
-        val themed = lookScheme(colorSchemeFor(colorTheme, dark, customHue), look)
+        // Every text colour is checked against the surface it actually sits on
+        // before anything is drawn — see withReadableInk. The look has already
+        // laid its own surfaces over the palette by this point, so this is the
+        // one place that can see both halves of the combination.
+        val themed = lookScheme(colorSchemeFor(colorTheme, dark, customHue), look).withReadableInk()
         // High contrast lifts the muted greys to the scheme's own text colour
         // and strengthens the lines between surfaces. Nothing moves, only how
         // strongly it is drawn.

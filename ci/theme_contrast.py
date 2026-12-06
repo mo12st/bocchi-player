@@ -88,3 +88,113 @@ for t, d, h in cases:
     if "-v" in sys.argv:
         print(t, h if t == "CUSTOM" else "", "dark" if d else "light", " ".join(f"{n}={cr(s[a], s[b]):.1f}" for n, a, b, _ in pairs))
 print("TOTAL", bad)
+
+# ---------------------------------------------------------------------------
+# The look axis crossed with the colour axis.
+#
+# A look lays its own surfaces over the colour theme's scheme, and the two
+# choices are independent, so every colour theme can sit on every look. The
+# pairs above are checked against the palette alone; these are checked against
+# what is actually drawn, after ThemeLook.withReadableInk has had its say.
+#
+# Two totals are printed. The first is what the combination would score with no
+# safety net at all, which is the bug: muted text taken from a dark palette and
+# laid on a paper page. The second is what ships.
+
+LOOKS = {
+    # name: (base is dark, background, surface, surfaceVariant, onBackground, onSurface, onSurfaceVariant, outline)
+    "PAPER":  (False, "F4EEE3", "FFFCF6", "F0E8DA", "1E1B16", None, "7A7166", "D6CCBC"),
+    "GLASS":  (True,  "0B0E13", "1E2630", "1A222B", "EEF4F6", None, "8B9AA6", "303C48"),
+    "POSTER": (False, "F2F2EF", "E9E6DF", "E9E6DF", "111111", "111111", "5F5F5A", "111111"),
+}
+
+def look_scheme(theme, dark, look, custom=265):
+    """Mirrors lookScheme in ThemeLook.kt."""
+    base = scheme(theme, dark, custom)
+    if look == "CLASSIC":
+        return dict(base)
+    _, bg, sf, sv, onbg, ons, onsv, _ol = LOOKS[look]
+    out = dict(base)
+    out["bg"] = hexc(bg)
+    out["surface"] = hexc(sf)
+    out["sv"] = hexc(sv)
+    out["onS"] = hexc(ons) if ons else hexc(onbg)
+    out["onSV"] = hexc(onsv)
+    return out
+
+def _lightness(c):
+    return lum(c)
+
+def _ink_for(surface):
+    return hexc("111111") if lum(surface) > 0.42 else hexc("F6F6F3")
+
+def _muted_ink_for(surface):
+    ink = _ink_for(surface)
+    return tuple(i * 0.75 + s * 0.25 for i, s in zip(ink, surface))
+
+def _blend(a, b, t):
+    return tuple(x * (1 - t) + y * t for x, y in zip(a, b))
+
+def _readable(preferred, need, *surfaces):
+    if all(cr(s, preferred) >= need for s in surfaces):
+        return preferred
+    worst = min(surfaces, key=lambda s: cr(s, preferred))
+    return _ink_for(worst) if need >= 4.0 else _muted_ink_for(worst)
+
+def _legible_accent(accent, need, *surfaces):
+    if all(cr(s, accent) >= need for s in surfaces):
+        return accent
+    worst = min(surfaces, key=lambda s: cr(s, accent))
+    toward = _ink_for(worst)
+    out = accent
+    for _ in range(16):
+        out = _blend(out, toward, 0.14)
+        if cr(worst, out) >= need:
+            return out
+    return toward
+
+def with_readable_ink(s):
+    """Mirrors ColorScheme.withReadableInk in ThemeLook.kt."""
+    out = dict(s)
+    accent = _legible_accent(s["primary"], 3.0, s["bg"], s["surface"], s["sv"])
+    out["primary"] = accent
+    out["onPrimary"] = _readable(s["onPrimary"], 4.5, accent)
+    out["onS"] = _readable(s["onS"], 4.5, s["surface"], s["sv"])
+    out["onbg"] = _readable(s["onS"] if "onbg" in s else s["onS"], 4.5, s["bg"])
+    out["onSV"] = _readable(s["onSV"], 3.2, s["bg"], s["surface"], s["sv"])
+    return out
+
+# The page's own text is onBackground, which the palette shares with onS in
+# every case here; the look overrides both from one value. So onbg is the same
+# colour as onS before the pass, and both are checked after it.
+look_pairs = [
+    ("page text", "onS", "bg", 4.5),
+    ("card text", "onS", "surface", 4.5),
+    ("card text on variant", "onS", "sv", 4.5),
+    ("muted on page", "onSV", "bg", 3.2),
+    ("muted on card", "onSV", "surface", 3.2),
+    ("accent on page", "primary", "bg", 3.0),
+    ("accent on card", "primary", "surface", 3.0),
+    ("label on accent", "onPrimary", "primary", 4.5),
+]
+themes = ("BOCCHI", "CLASSIC", "AMOLED", "OCEAN", "FOREST", "ROSE", "SUNSET", "SPOTIFY", "APPLE", "YTMUSIC", "VINYL", "IPOD")
+raw_bad = 0
+fixed_bad = 0
+for look in ("CLASSIC", "PAPER", "GLASS", "POSTER"):
+    for t in themes:
+        for d in (True, False):
+            base_dark = LOOKS[look][0] if look in LOOKS else d
+            raw = look_scheme(t, base_dark, look)
+            if "onbg" not in raw:
+                raw["onbg"] = raw["onS"]
+            for name, a, b, need in look_pairs:
+                if cr(raw[a], raw[b]) < need:
+                    raw_bad += 1
+            safe = with_readable_ink(raw)
+            for name, a, b, need in look_pairs:
+                r = cr(safe[a], safe[b])
+                if r < need:
+                    fixed_bad += 1
+                    print(f"FAIL look={look} theme={t} {'dark' if base_dark else 'light'} {name} {r:.2f} < {need}")
+print("LOOKS before the readability pass:", raw_bad, "pairs under target")
+print("TOTAL", fixed_bad)

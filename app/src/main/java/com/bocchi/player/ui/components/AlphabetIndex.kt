@@ -334,6 +334,14 @@ val ALPHABET_STRIP_CLEARANCE = 30.dp
  * the first song on that page.
  */
 @Composable
+/**
+ * The lane the strip lives in: its own width, its gutter and a little air. A
+ * list that carries a strip reserves this much on its end side, so the strip
+ * sits in a lane of its own instead of on top of the outermost card. End, not
+ * right: in a right to left layout the lane mirrors with the strip.
+ */
+val AlphabetStripLane: Dp = 40.dp
+
 fun BoxScope.AlphabetStripOverlay(
     visible: Boolean,
     songs: List<Song>,
@@ -352,13 +360,14 @@ fun BoxScope.AlphabetStripOverlay(
     AnimatedVisibility(
         visible = show,
         modifier = Modifier
-            // End, not Start: in a right to left layout the start of the line
-            // is the right edge, so asking for Start put the strip on the
-            // right in Arabic as well, on top of an artist card. End mirrors
-            // on its own, and so does the gutter, which has to be `end` and
-            // not an absolute right.
-            .align(Alignment.BottomEnd)
-            .padding(top = topInset, end = 8.dp, bottom = bottomInset),
+            // Pinned to the physical right edge in both directions, by
+            // instruction (see 0.1.29): Start is the right edge in RTL, End the
+            // left, so the side is asked for explicitly rather than mirrored.
+            // The gutter is absolute for the same reason.
+            .align(
+                if (LocalLayoutDirection.current == LayoutDirection.Rtl) Alignment.BottomStart else Alignment.BottomEnd,
+            )
+            .absolutePadding(top = topInset, right = 8.dp, bottom = bottomInset),
         enter = fadeIn(tween(170)) + slideInHorizontally(tween(190)) { it / 2 },
         exit = fadeOut(tween(150)) + slideOutHorizontally(tween(170)) { it / 2 },
     ) {

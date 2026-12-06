@@ -49,6 +49,7 @@ import com.bocchi.player.data.model.ShelfItem
 import com.bocchi.player.data.model.Song
 import com.bocchi.player.data.settings.LocalMusicSort
 import com.bocchi.player.data.sortedForLibrary
+import com.bocchi.player.ui.components.AlphabetStripLane
 import com.bocchi.player.ui.components.AlphabetIndex
 import com.bocchi.player.ui.components.MessageState
 import com.bocchi.player.ui.components.alphabetIndex
@@ -169,12 +170,18 @@ fun LocalLibraryScreen(
             // way to see them was to leave the tab for the folders page.
             extraShelves.forEach { shelf ->
                 item(key = "shelf:${shelf.title}") {
-                    LibraryGridShelf(
-                        shelf = shelf,
-                        onItemClick = onShelfItemClick,
-                        onItemLongPress = onShelfItemLongPress,
-                        onShowAll = null,
-                    )
+                    // The shelves clear the strip the way the song rows below
+                    // them do: its own width plus its inset, on the side it is
+                    // pinned to. Without this the outermost card sat under the
+                    // strip, which is what the Arabic frame showed.
+                    Box(Modifier.absolutePadding(right = if (stripShowing) 34.dp else 0.dp)) {
+                        LibraryGridShelf(
+                            shelf = shelf,
+                            onItemClick = onShelfItemClick,
+                            onItemLongPress = onShelfItemLongPress,
+                            onShowAll = null,
+                        )
+                    }
                 }
             }
             if (sorted.isEmpty()) {

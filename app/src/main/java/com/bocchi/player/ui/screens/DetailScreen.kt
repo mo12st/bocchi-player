@@ -158,6 +158,7 @@ import com.bocchi.player.data.filingKey
 import com.bocchi.player.data.settings.LocalMusicSort
 import com.bocchi.player.data.settings.LibraryViewType
 import com.bocchi.player.ui.components.ALPHABET_STRIP_CLEARANCE
+import com.bocchi.player.ui.components.AlphabetStripLane
 import com.bocchi.player.ui.components.AlphabetStripOverlay
 import androidx.compose.foundation.layout.absolutePadding
 import com.bocchi.player.data.model.Song

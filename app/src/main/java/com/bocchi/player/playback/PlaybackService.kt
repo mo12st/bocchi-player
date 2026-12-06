@@ -77,6 +77,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.guava.future
 import com.bocchi.player.playback.audio.DspChain
+import com.bocchi.player.playback.audio.HeadTracker
 import com.bocchi.player.playback.cast.CastController
 import com.bocchi.player.playback.cast.CastPlayback
 import com.bocchi.player.playback.cast.CastSink
@@ -111,6 +112,7 @@ import com.bocchi.player.data.lyrics.EmbeddedLyrics
 import com.bocchi.player.data.lyrics.LyricLine
 import com.bocchi.player.data.lyrics.LyricsRepository
 import com.bocchi.player.data.lyrics.LyricsSource
+import com.bocchi.player.data.model.EightD
 import com.bocchi.player.data.model.NOTIFICATION_ART_PX
 import com.bocchi.player.data.model.PlaybackSourceType
 import com.bocchi.player.data.model.QueueEntryIdentity
@@ -145,6 +147,7 @@ import com.bocchi.player.data.scrobbling.ListenBrainzManager
 import com.bocchi.player.data.scrobbling.ScrobbleRetry
 import com.bocchi.player.data.scrobbling.ScrobbleManager
 import com.bocchi.player.data.settings.AppSettings
+import com.bocchi.player.data.settings.NotificationButtons
 import com.bocchi.player.data.settings.AudioQuality
 import com.bocchi.player.data.settings.BitPerfectMode
 import com.bocchi.player.data.settings.permits
@@ -673,6 +676,19 @@ class PlaybackService : MediaLibraryService() {
      */
     private val spatialAudioProcessorA = SpatialAudioProcessor()
     private val spatialAudioProcessorB = SpatialAudioProcessor()
+
+    /**
+     * The phone's own rotation, for the 360 mode only. Created on first use and
+     * never while another mode is on: a sensor listener that nobody reads is a
+     * battery cost for nothing. Both processors get every angle because the
+     * chain swaps between them across a track change.
+     */
+    private var tracker: HeadTracker? = null
+
+    private fun headTracker(): HeadTracker = tracker ?: HeadTracker(this) { yaw ->
+        spatialAudioProcessorA.headYaw = yaw
+        spatialAudioProcessorB.headYaw = yaw
+    }.also { tracker = it }
     private val soundPresetsProcessorA = SoundPresetsProcessor()
     private val soundPresetsProcessorB = SoundPresetsProcessor()
     private val equalizerProcessorA = EqualizerProcessor()
@@ -2308,6 +2324,10 @@ class PlaybackService : MediaLibraryService() {
 
     /** Favorite and Shuffle: the only actions shown on the phone notification. */
     private fun notificationButtons(): List<CommandButton> {
+        // What he asked the notification to carry. Nothing here affects the
+        // transport buttons themselves, only the two actions beside them.
+        val mode = AppSettings.notificationButtons.value
+        if (mode == NotificationButtons.NONE) return emptyList()
         val liked = isLiked(player?.currentMediaItem)
         // The icon constant tells controllers like Android Auto what the button
         // means; the custom drawable swaps Material's sharp star for the
@@ -2335,7 +2355,10 @@ class PlaybackService : MediaLibraryService() {
             .setSessionCommand(shuffleCommand)
             .setDisplayName(if (shuffleEnabled) "Shuffle off" else "Shuffle on")
             .build()
-        return listOfNotNull(favorite, shuffle)
+        return when (mode) {
+            NotificationButtons.FAVORITE -> listOfNotNull(favorite)
+            else -> listOfNotNull(favorite, shuffle)
+        }
     }
 
     /** Adds Radio/Revert for controllers with room for them, e.g. Android Auto. */
@@ -4211,7 +4234,9 @@ class PlaybackService : MediaLibraryService() {
         .setMediaSourceFactory(requireNotNull(mediaSourceFactory))
         .setLoadControl(farBufferingLoadControl())
         .setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ ownsSession)
-        .setHandleAudioBecomingNoisy(ownsSession)
+        // Unplugging pauses the session player unless the setting says to keep
+        // playing through the phone's own speaker.
+        .setHandleAudioBecomingNoisy(ownsSession && AppSettings.pauseOnUnplug.value)
         // Keeps the CPU awake while this player is playing. Normal output gets
         // that from Android's audio server, but direct USB and AAudio exclusive
         // feed the DAC from this process, and without it a screen-off phone
@@ -4289,7 +4314,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun setSessionOwner(target: ExoPlayer, owns: Boolean) {
         target.setAudioAttributes(AUDIO_ATTRIBUTES, /* handleAudioFocus = */ owns)
-        target.setHandleAudioBecomingNoisy(owns)
+        target.setHandleAudioBecomingNoisy(owns && AppSettings.pauseOnUnplug.value)
     }
 
     /**
@@ -8262,6 +8287,18 @@ class PlaybackService : MediaLibraryService() {
         val mode = AppSettings.eightDMode.value
         spatialAudioProcessorA.eightDMode = mode
         spatialAudioProcessorB.eightDMode = mode
+        // 360 is the only mode that listens to the phone. It recentres as it
+        // starts, so the sound is in front of him rather than wherever the phone
+        // happened to be pointing when he picked it, and it lets go of the
+        // sensor as soon as another mode is chosen.
+        if (mode == EightD.SPATIAL_360) {
+            headTracker().recentre()
+            headTracker().start()
+        } else {
+            tracker?.stop()
+            spatialAudioProcessorA.headYaw = null
+            spatialAudioProcessorB.headYaw = null
+        }
     }
 
     /**
@@ -8692,6 +8729,7 @@ class PlaybackService : MediaLibraryService() {
 
 
     override fun onDestroy() {
+        tracker?.stop()
         crossfade?.cancelAutoMixVisual()
         invalidateQueueUndo()
         queueUndoRestoreBatch = null

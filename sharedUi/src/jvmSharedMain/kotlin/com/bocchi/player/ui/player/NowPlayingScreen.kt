@@ -54,6 +54,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -1915,16 +1916,10 @@ fun NowPlayingScreen(
             onOpenOutput = openAudioOutput,
             onListenTogether = onListenTogether,
             onOpenListenTogetherMembers = openListenTogetherMembers,
+            eightDOn = com.bocchi.player.data.model.EightD.isMode(eightDMode),
+            onOpenEightD = { showEightDModes = true },
+            onOpenSound = { showSoundSheet = true },
         )
-        Spacer(Modifier.height(10.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            EightDChip(mode = eightDMode, onClick = { showEightDModes = true })
-            SoundChip(onClick = { showSoundSheet = true })
-        }
         // Keep the current output caption visible in every state, except on
         // a phone on its side: its left column is only a phone's width tall,
         // and the sleeve needs that room more than the caption does. A
@@ -4205,6 +4200,9 @@ fun NowPlayingScreen(
                             Column(
                                 Modifier
                                     .weight(1f)
+                                    // Not limited by the header's height: the two lines
+                                    // are laid out whole and centred, never cut.
+                                    .wrapContentHeight(Alignment.CenterVertically, unbounded = true)
                                     // Scaling the already measured type is a draw-only
                                     // operation. Animating fontSize forced both marquee
                                     // texts through shaping and measurement every frame.
@@ -4239,11 +4237,29 @@ fun NowPlayingScreen(
                                     var titleOverflowing by remember { mutableStateOf(false) }
                                     val scrolling = scrolls()
                                     val artistColor = chromeWhite(0.55f)
+                                    // The header is a fixed 60dp and holds two lines. At
+                                    // a large system font the pair outgrew it and the
+                                    // title was cut under the row above, so the type
+                                    // here stays at its normal size and long titles
+                                    // scroll instead of growing.
+                                    val headerDensity = androidx.compose.ui.platform.LocalDensity.current
+                                    androidx.compose.runtime.CompositionLocalProvider(
+                                        androidx.compose.ui.platform.LocalDensity provides
+                                            androidx.compose.ui.unit.Density(
+                                                headerDensity.density,
+                                                fontScale = minOf(headerDensity.fontScale, 1f),
+                                            ),
+                                    ) {
                                     Column {
                                         MarqueeText(
                                             text = song.title,
                                             style = MaterialTheme.typography.titleLarge.copy(
                                                 fontSize = 20.sp,
+                                                lineHeight = 26.sp,
+                                                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                                                    alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                                                    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.None,
+                                                ),
                                             ),
                                             color = Color.White,
                                             enabled = scrolling,
@@ -4267,6 +4283,11 @@ fun NowPlayingScreen(
                                             style = MaterialTheme.typography.titleLarge.copy(
                                                 fontWeight = FontWeight.W500,
                                                 fontSize = 20.sp,
+                                                lineHeight = 26.sp,
+                                                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
+                                                    alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+                                                    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.None,
+                                                ),
                                             ),
                                             color = artistColor,
                                             enabled = scrolling,
@@ -4276,6 +4297,7 @@ fun NowPlayingScreen(
                                             startDelayMillis = if (titleOverflowing) MARQUEE_ARTIST_STAGGER_MS else 0L,
                                             onOpenArtist = onOpenArtist,
                                         )
+                                    }
                                     }
                                 }
                             }
@@ -4358,7 +4380,10 @@ fun NowPlayingScreen(
                                     reduceMotion = lyricsTranslation.reduceMotion,
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(top = HEADER_HEIGHT)
+                                        // The bottom 36dp is where the translate and
+                                        // romanize discs sit, so the words end above them
+                                        // instead of running underneath.
+                                        .padding(top = HEADER_HEIGHT, bottom = 36.dp)
                                         // Keep the prepared list measured but completely
                                         // outside hit-testing/drawing until it is needed.
                                         .offset {
@@ -4638,12 +4663,17 @@ fun NowPlayingScreen(
                             onStatusClick = { showLyricsProviders = true },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .offset(y = 6.dp)
-                                .padding(vertical = 4.dp),
+                                .offset(y = 6.dp),
                         )
                     }
                     }
+                    // Spare height goes above the seek bar, so the bar, times,
+                    // transport, volume and icons stay one group at the bottom.
+                    Spacer(Modifier.height(controlSpread))
                     val transitionWindow by PlayerSettings.smartTransitionWindow.collectAsStateWithLifecycle()
+                    // Sits 14dp lower than its slot, visually only, so the bar and its
+                    // times read as part of the transport group.
+                    Box(Modifier.offset(y = 14.dp)) {
                     PlayerScrubber(
                         shown = shown,
                         durationMs = durationMs,
@@ -4666,6 +4696,7 @@ fun NowPlayingScreen(
                                 .align(Alignment.Center)
                                 .padding(horizontal = 8.dp),
                         )
+                    }
                     }
 
                     val transport: @Composable () -> Unit = {
@@ -4691,9 +4722,9 @@ fun NowPlayingScreen(
                         // as one. Both of its own gaps take half the spread, so on a
                         // tall screen it holds the centre rather than drifting up
                         // under the seek bar.
-                        Spacer(Modifier.height(8.dp + controlSpread / 2))
+                        Spacer(Modifier.height(10.dp))
                         transport()
-                        Spacer(Modifier.height(12.dp + controlSpread / 2))
+                        Spacer(Modifier.height(14.dp))
                         VolumeRow(
                             value = { volume.level.value },
                             onValueChange = onVolumeChange,
@@ -4710,7 +4741,7 @@ fun NowPlayingScreen(
                         // The scrubber draws its times 9dp above their slot, which
                         // leaves that much more visible room above; half of it moves
                         // from the top gap to the bottom one.
-                        val run = 8.dp + 12.dp + 6.dp + controlSpread + VOLUME_ROW_HEIGHT
+                        val run = 10.dp + 14.dp + 6.dp + VOLUME_ROW_HEIGHT
                         val lift = SCRUBBER_LABEL_LIFT / 2
                         Spacer(Modifier.height(run / 2 - lift))
                         transport()

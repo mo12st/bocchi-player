@@ -1,4 +1,21 @@
 package com.bocchi.player.ui.screens
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.FontFamily
+import org.jetbrains.compose.resources.Font
+import androidx.compose.ui.unit.TextUnit
+import com.bocchi.player.ui.player.PlayerSettings
+import com.bocchi.player.ui.theme.LocalArtShape
+import com.bocchi.player.ui.theme.LocalCardRadius
+import com.bocchi.player.ui.theme.LocalHeadingScale
+import com.bocchi.player.ui.theme.LocalHeadingWeight
+import com.bocchi.player.ui.theme.LocalSectionLabelCaps
+import kotlin.math.exp
+import kotlin.math.sin
 
 import com.bocchi.player.ui.components.trackArtSize
 import com.bocchi.player.ui.components.contextClick
@@ -58,9 +75,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Cached
@@ -71,8 +90,13 @@ import androidx.compose.material.icons.rounded.Storage
 import com.bocchi.player.ui.icons.BocchiIcons
 import androidx.compose.material.icons.rounded.PlayArrow
 import coil3.compose.AsyncImage
+import coil3.compose.LocalPlatformContext
+import coil3.request.ImageRequest
+import coil3.request.transformations
+import com.bocchi.player.ui.graphics.artworkBarTrim
 import com.bocchi.player.data.model.CARD_ART_PX
 import com.bocchi.player.data.model.HOME_SOURCE_LOCAL
+import com.bocchi.player.data.model.HOME_SOURCE_MIXED
 import com.bocchi.player.data.model.HOME_SOURCE_SPOTIFY
 import com.bocchi.player.data.model.HOME_SOURCE_YOUTUBE
 import com.bocchi.player.data.model.HomeShelf
@@ -89,6 +113,7 @@ import com.bocchi.player.ui.components.MessageState
 import com.bocchi.player.ui.components.PAGE_GUTTER
 import com.bocchi.player.ui.components.RowMoreButton
 import com.bocchi.player.ui.components.PullToRefresh
+import com.bocchi.player.ui.components.HOME_CARD_WIDTH
 import com.bocchi.player.ui.components.SHELF_CARD_WIDTH
 import com.bocchi.player.ui.components.VideoThumbnails
 import com.bocchi.player.ui.components.SearchPlayingBars
@@ -101,8 +126,15 @@ import com.bocchi.player.ui.components.trackColumnWidth
 import com.bocchi.player.ui.player.MeshGradientBackground
 import com.bocchi.player.ui.player.MeshPalette
 
-/** How far the Listen now heading and feed sit above the shared top inset. */
-private val HOME_TITLE_LIFT = 28.dp
+/**
+ * How far the Listen now heading and feed sit above the shared top inset.
+ *
+ * Deep enough that the wordmark row lands on the same band as the top bar's
+ * floating account circle, so the avatar no longer sits alone on a row of its
+ * own above the page — the two read as one header and the feed starts that
+ * much higher.
+ */
+private val HOME_TITLE_LIFT = 52.dp
 
 private const val RECENTS_TITLE = "Recents"
 private const val RECENT_TRACKS_PER_COLUMN = 4
@@ -208,7 +240,7 @@ fun HomeScreen(
             },
         ) {
             if (title != null) {
-                item { HomeTitle(title, homeSource, onHomeSourceChange) }
+                item { HomeTitle(title, homeSource, onHomeSourceChange, replayYear) }
             }
             // The banner is for the services. Local needs no account, so asking
             // for one above the listener's own files would be noise.
@@ -270,9 +302,6 @@ fun HomeScreen(
             // The year story belongs at the end of the feed, as a card that
             // says what it is, not as a looping pill beside the account icon
             // where it read as a leftover dev control.
-            if (replayYear != null) {
-                item(key = "replay-year") { ReplayYearCard(replayYear) }
-            }
         }
     }
 
@@ -309,7 +338,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
     onMoodClick: ((TopPickMood, String) -> Unit)? = null,
     onMoodsShowAll: () -> Unit = {},
 ) {
-    shelves.forEachIndexed { index, shelf ->
+    // A shelf with one item is not a shelf: it reads as a mistake and eats a
+    // whole band of the feed to show a single cover. Two is the minimum, and a
+    // two-item shelf is drawn as a fixed two-up row rather than a row with a
+    // gap where the rest of the cards would be.
+    shelves.filter { it.items.size >= 2 }.forEachIndexed { index, shelf ->
         // Find Your Mood follows the lead shelf, as on Apple Music's Home.
         if (index == 1 && onMoodClick != null) {
             item(key = "find-your-mood") { FindYourMoodShelf(onMoodClick, onMoodsShowAll) }
@@ -318,7 +351,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.itemsIndexedShelves(
             val openItem: (ShelfItem) -> Unit = { item -> onItemClick(item, shelf.title) }
             // Listen again and Quick picks are lists on the web player, as
             // Recents is here: one pager for all three.
-            if (shelf.layout == ShelfLayout.LIST ||
+            if (shelf.layout == ShelfLayout.GRID) {
+                ShortcutGrid(shelf = shelf, onItemClick = openItem, onItemLongPress = onItemLongPress)
+            } else if (shelf.layout == ShelfLayout.CIRCLES) {
+                CircleShelf(shelf = shelf, onItemClick = openItem, onItemLongPress = onItemLongPress)
+            } else if (shelf.layout == ShelfLayout.LIST ||
                 (index == 0 && shelf.title.equals(RECENTS_TITLE, ignoreCase = true))
             ) {
                 RecentShelf(
@@ -350,7 +387,7 @@ private fun RecentShelf(
     currentSong: Song?,
     isPlaying: Boolean,
 ) {
-    Column(Modifier.padding(bottom = 26.dp)) {
+    Column(Modifier.padding(bottom = 24.dp)) {
         RecentSectionHeader(title = localizeShelfTitle(shelf.title), subtitle = localizeShelfSubtitle(shelf.subtitle))
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
         BoxWithConstraints {
@@ -488,99 +525,124 @@ fun CompactTrackRow(
 }
 
 /**
- * Listen now's large heading, with the wordmark stacked above it.
+ * Home's heading: the wordmark, the Replay pill beside it, and the subtitle
+ * line with the source picker.
  *
- * Only the home tab carries it — the top bar no longer shows the logo, so this
- * is where the app's mark lives. Its height is taken from the heading's own
- * font size rather than a fixed dp, so the two keep their proportion under the
- * system font scale.
+ * Its size comes from the display scale rather than a fixed dp, so the wordmark
+ * and the pill keep their proportion under the system font scale.
  */
 @Composable
 private fun HomeTitle(
     title: String,
     homeSource: String = HOME_SOURCE_LOCAL,
     onHomeSourceChange: (String) -> Unit = {},
+    replayYear: ReplayYearBadge? = null,
     modifier: Modifier = Modifier,
 ) {
     val style = MaterialTheme.typography.displayLarge
-    val logoHeight = with(LocalDensity.current) { (style.fontSize * LOGO_TO_FONT).toDp() }
-    // The ring mark is the source picker. One tap on the logo opens the three
-    // sources; the name of the one in force sits under the greeting, so the
-    // page always says where it is without a control competing with the feed.
+    val density = LocalDensity.current
+    val logoHeight = with(density) { (style.fontSize * LOGO_TO_FONT).toDp() }
+    val logoFontSize = with(density) { logoHeight.toSp() }
+    val markHeight = logoHeight * MARK_TO_CAP
+    // The wordmark is not the picker any more: the source name under it is, the
+    // way his crop has it. One tap there opens the three sources.
     var pickSource by remember { mutableStateOf(false) }
     val sourceLabel = when (homeSource) {
         HOME_SOURCE_SPOTIFY -> stringResource(Res.string.home_source_spotify)
         HOME_SOURCE_YOUTUBE -> stringResource(Res.string.home_source_youtube)
+        HOME_SOURCE_MIXED -> stringResource(Res.string.home_source_mixed)
         else -> stringResource(Res.string.home_source_local)
     }
     Column(modifier = modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp)) {
-        // The wordmark, and the year story's button right after it when there
-        // is a year to tell. Sized off the wordmark so the two keep their
-        // proportion under the system font scale.
-        Box {
-        DropdownMenu(expanded = pickSource, onDismissRequest = { pickSource = false }) {
-            SourceMenuItem(stringResource(Res.string.home_source_local), homeSource == HOME_SOURCE_LOCAL) {
-                pickSource = false
-                onHomeSourceChange(HOME_SOURCE_LOCAL)
-            }
-            SourceMenuItem(stringResource(Res.string.home_source_spotify), homeSource == HOME_SOURCE_SPOTIFY) {
-                pickSource = false
-                onHomeSourceChange(HOME_SOURCE_SPOTIFY)
-            }
-            SourceMenuItem(stringResource(Res.string.home_source_youtube), homeSource == HOME_SOURCE_YOUTUBE) {
-                pickSource = false
-                onHomeSourceChange(HOME_SOURCE_YOUTUBE)
-            }
-        }
+        // One row: the wordmark, heavy and lowercase with his coral full stop,
+        // and the Replay pill at the end. The subtitle and the source name sit
+        // on their own line below, where there is room for both in either
+        // language.
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(18.dp))
-                .clickable { pickSource = true }
-                .padding(end = 8.dp, bottom = 6.dp),
+                .fillMaxWidth()
+                // The account circle floats at the bar's trailing end, over
+                // this same band. Reserve its width so the wordmark and the
+                // year pill never run underneath it — in either direction,
+                // since it is the layout's end, not the reader's.
+                .padding(end = AVATAR_ROOM),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // His mark, at the reading start of the wordmark. Sized to the
+            // cap height rather than to the row, so it reads as part of the
+            // word rather than as a badge beside it, and the row does not grow.
             Icon(
                 painter = painterResource(Res.drawable.ic_logo),
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = accentMark(),
                 modifier = Modifier
-                    .height(logoHeight * 1.5f)
-                    .aspectRatio(LOGO_ASPECT),
+                    .height(markHeight)
+                    .width(markHeight * LOGO_ASPECT),
             )
-            Spacer(Modifier.width(8.dp))
-            Column {
-                Text(
-                    text = stringResource(Res.string.brand_name),
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(Res.string.home_greeting),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "·",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = sourceLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.ArrowDropDown,
-                        contentDescription = stringResource(Res.string.home_source_change),
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+            Spacer(Modifier.width(9.dp))
+            Wordmark(fontSize = logoFontSize)
+            if (replayYear != null) {
+                Spacer(Modifier.width(10.dp))
+                ReplayYearButton(replayYear, height = logoHeight * 1.1f)
             }
         }
+        Box {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(LocalCardRadius.current))
+                    .clickable { pickSource = true }
+                    .padding(top = 4.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // Gives way first when the line is tight, so the source name
+                // beside it is never the thing that gets split mid-word.
+                Text(
+                    text = stringResource(Res.string.home_greeting),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "·",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = sourceLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                Icon(
+                    imageVector = Icons.Rounded.ArrowDropDown,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+            DropdownMenu(expanded = pickSource, onDismissRequest = { pickSource = false }) {
+                SourceMenuItem(stringResource(Res.string.home_source_local), homeSource == HOME_SOURCE_LOCAL) {
+                    pickSource = false
+                    onHomeSourceChange(HOME_SOURCE_LOCAL)
+                }
+                SourceMenuItem(stringResource(Res.string.home_source_spotify), homeSource == HOME_SOURCE_SPOTIFY) {
+                    pickSource = false
+                    onHomeSourceChange(HOME_SOURCE_SPOTIFY)
+                }
+                SourceMenuItem(stringResource(Res.string.home_source_youtube), homeSource == HOME_SOURCE_YOUTUBE) {
+                    pickSource = false
+                    onHomeSourceChange(HOME_SOURCE_YOUTUBE)
+                }
+                SourceMenuItem(stringResource(Res.string.home_source_mixed), homeSource == HOME_SOURCE_MIXED) {
+                    pickSource = false
+                    onHomeSourceChange(HOME_SOURCE_MIXED)
+                }
+            }
         }
         // "Listen now" is hidden for now; the wordmark above stays.
         // Text(
@@ -592,6 +654,128 @@ private fun HomeTitle(
 }
 
 /**
+ * The wordmark: "bocchi" set heavy and lowercase, closed by his coral full stop.
+ *
+ * The stop is its own glyph so it can move on its own. On the first Home the
+ * app draws it hops once, quietly, and settles; after that it stays still. The
+ * hop is vertical only, it never covers or blocks anything, and it does not run
+ * at all when the app's reduce-animation switch, or the system's, is on.
+ */
+@Composable
+private fun Wordmark(fontSize: TextUnit, modifier: Modifier = Modifier) {
+    // Inter Heavy (SIL OFL, already bundled for the Replay screens) rather than
+    // the theme's W800, which draws Inter Bold: his crop is the heavier cut.
+    val heavyFont = Font(Res.font.inter_heavy, FontWeight.W800)
+    val heavy = remember(heavyFont) { FontFamily(heavyFont) }
+    val style = MaterialTheme.typography.displayLarge.copy(
+        fontFamily = heavy,
+        fontSize = fontSize,
+        lineHeight = fontSize * 1.1f,
+        fontWeight = FontWeight.W800,
+        letterSpacing = 0.sp,
+    )
+    val word = stringResource(Res.string.brand_name).lowercase()
+    val reduceMotion by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
+    val hop = remember { Animatable(if (WordmarkHop.played) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (WordmarkHop.played || reduceMotion) {
+            hop.snapTo(1f)
+            return@LaunchedEffect
+        }
+        WordmarkHop.played = true
+        // One frame of layout first, so the hop is drawn where the header
+        // actually sits rather than where it was guessed to sit.
+        withFrameNanos { }
+        hop.animateTo(1f, tween(WORDMARK_HOP_MS, easing = LinearEasing))
+    }
+    Row(modifier = modifier) {
+        Text(
+            text = word,
+            style = style,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.alignByBaseline(),
+        )
+        Text(
+            text = ".",
+            style = style.copy(color = accentMark()),
+            maxLines = 1,
+            modifier = Modifier
+                .alignByBaseline()
+                .graphicsLayer {
+                    val p = hop.value
+                    if (p > 0f && p < 1f) {
+                        // A damped hop: up once, a smaller second bounce, still.
+                        translationY = -WORDMARK_HOP_LIFT.toPx() * (exp(-4.2f * p) * sin(p * 9.42f))
+                    }
+                },
+        )
+    }
+}
+
+/** Runs once per process: a cold open, not every return from the background. */
+private object WordmarkHop {
+    var played = false
+}
+
+/**
+ * The accent, kept legible on the surface it is drawn on.
+ *
+ * The mark and the wordmark's stop follow the app's colour, so changing the
+ * theme changes them. Most accents already read against their own background;
+ * where one would not — a light accent on a light theme — the accent is taken
+ * toward black until it does, rather than the mark losing its colour.
+ */
+@Composable
+private fun accentMark(): Color {
+    val accent = MaterialTheme.colorScheme.primary
+    val background = MaterialTheme.colorScheme.background
+    if (contrastRatio(accent, background) >= 3f) return accent
+    return if (background.luminance() < 0.5f) toward(accent, Color.White) else toward(accent, Color.Black)
+}
+
+private fun contrastRatio(a: Color, b: Color): Float {
+    val la = a.luminance() + 0.05f
+    val lb = b.luminance() + 0.05f
+    return if (la > lb) la / lb else lb / la
+}
+
+private fun toward(color: Color, target: Color, amount: Float = 0.45f) = Color(
+    red = color.red + (target.red - color.red) * amount,
+    green = color.green + (target.green - color.green) * amount,
+    blue = color.blue + (target.blue - color.blue) * amount,
+    alpha = color.alpha,
+)
+
+private const val WORDMARK_HOP_MS = 520
+private val WORDMARK_HOP_LIFT = 9.dp
+
+/**
+ * One line of heading text that shrinks until it fits its width, instead of
+ * wrapping mid-word when a neighbour or a large system font leaves it too little.
+ */
+@Composable
+private fun OneLineTitle(
+    text: String,
+    style: androidx.compose.ui.text.TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    var scale by remember(text, style.fontSize) { mutableStateOf(1f) }
+    Text(
+        text = text,
+        style = style.copy(fontSize = style.fontSize * scale),
+        color = color,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Clip,
+        onTextLayout = { result -> if (result.didOverflowWidth && scale > 0.5f) scale *= 0.92f },
+        modifier = modifier,
+    )
+}
+
+/**
  * Home's "continue listening" banner: the last thing played, at full width.
  *
  * Artwork on the left at the size of a list row's, the words beside it, and a
@@ -600,34 +784,56 @@ private fun HomeTitle(
  */
 @Composable
 private fun ContinueListeningBanner(item: ShelfItem, onClick: (ShelfItem) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+    val context = LocalPlatformContext.current
+    // Video thumbnails carry their own letterbox bars inside the frame; a crop
+    // alone keeps them, so the bars are trimmed before the square crop is drawn.
+    val trim = remember { artworkBarTrim() }
+    Column(Modifier.fillMaxWidth().padding(horizontal = PAGE_GUTTER).padding(bottom = 12.dp)) {
+        // His crop sets the section label in spaced caps. Caps and tracking are
+        // Latin habits: Arabic keeps its own case and its joined letters, so the
+        // label is left exactly as written there.
+        val continueLabel = stringResource(Res.string.home_continue_title)
+        val continueArabic = remember(continueLabel) { continueLabel.any { it in '\u0600'..'\u06FF' } }
+        val labelCaps = LocalSectionLabelCaps.current
         Text(
-            text = stringResource(Res.string.home_continue_title),
-            style = MaterialTheme.typography.labelMedium,
+            text = if (continueArabic || !labelCaps) continueLabel else continueLabel.uppercase(),
+            style = MaterialTheme.typography.titleSmall.copy(
+                letterSpacing = if (continueArabic || !labelCaps) 0.sp else 1.8.sp,
+            ),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 6.dp),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(bottom = 8.dp),
         )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(18.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
                 .clickable { onClick(item) }
-                .padding(10.dp),
+                .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Square, and cropped to fill it: the same corner radius the card
+            // uses, one step smaller, so the two read as one shape.
             AsyncImage(
-                model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+                model = ImageRequest.Builder(context)
+                    .data(item.thumbnailUrl.artworkAt(CARD_ART_PX))
+                    .apply { trim?.let { transformations(it) } }
+                    .build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .thumbnailBorder(RoundedCornerShape(14.dp))
+                    .size(56.dp)
+                    .clip(LocalArtShape.current)
+                    .thumbnailBorder(LocalArtShape.current)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             )
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.Center,
+            ) {
                 Text(
                     text = item.title,
                     style = MaterialTheme.typography.titleMedium,
@@ -635,15 +841,20 @@ private fun ContinueListeningBanner(item: ShelfItem, onClick: (ShelfItem) -> Uni
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    text = item.subtitle.orEmpty(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                val subtitle = item.subtitle.orEmpty()
+                if (subtitle.isNotBlank()) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width(8.dp))
+            // Centred against the cover, not stretched by the text block, so
+            // the disc keeps its circle at any font size.
             Box(
                 Modifier
                     .size(44.dp)
@@ -680,6 +891,7 @@ private fun HomeSourceSwitch(
     val label = when (current) {
         HOME_SOURCE_SPOTIFY -> stringResource(Res.string.home_source_spotify)
         HOME_SOURCE_YOUTUBE -> stringResource(Res.string.home_source_youtube)
+        HOME_SOURCE_MIXED -> stringResource(Res.string.home_source_mixed)
         else -> stringResource(Res.string.home_source_local)
     }
     Box(modifier) {
@@ -739,11 +951,18 @@ private fun SourceMenuItem(label: String, selected: Boolean, onClick: () -> Unit
     )
 }
 
+/** Room kept clear at the header's trailing end for the top bar's account circle. */
+private val AVATAR_ROOM = 52.dp
+
 /** The wordmark's height against the heading's font size. */
 private const val LOGO_TO_FONT = 0.9f
 
+/** Inter Heavy's cap height against its font size: the mark is set to this. */
+private const val MARK_TO_CAP = 0.727f
+
 /** ic_logo's viewport, 730 x 484. */
-private const val LOGO_ASPECT = 730f / 484f
+// The mark's own bounding box in his source: 99.75 x 112.5, taller than wide.
+private const val LOGO_ASPECT = 99.75f / 112.5f
 
 /**
  * Shared by the home feed, Explore and Library so headings line up across tabs.
@@ -753,9 +972,11 @@ private const val LOGO_ASPECT = 730f / 484f
  * Home and Explore never pass it, so their heading is unchanged.
  */
 @Composable
-internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() -> Unit)? = null) {
+fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() -> Unit)? = null) {
     val displayTitle = localizeShelfTitle(title)
     val displaySubtitle = localizeShelfSubtitle(subtitle)
+    val headingScale = LocalHeadingScale.current
+    val headingWeight = LocalHeadingWeight.current
     Row(
         modifier = Modifier
             .padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
@@ -765,7 +986,13 @@ internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() 
         Column(Modifier.weight(1f)) {
             Text(
                 text = displayTitle,
-                style = MaterialTheme.typography.titleMedium,
+                // A shelf header has to read as a header, not as another card
+                // title: 22sp semibold, no tracking, the same scale in Arabic.
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontSize = (22f * headingScale).sp,
+                    fontWeight = headingWeight,
+                    letterSpacing = 0.sp,
+                ),
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -775,7 +1002,7 @@ internal fun SectionHeader(title: String, subtitle: String = "", onShowAll: (() 
                     text = displaySubtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -896,6 +1123,27 @@ internal fun localizeShelfTitle(title: String): String {
             trimmed.equals("Thịnh hành", ignoreCase = true) ||
             trimmed.equals("急上昇", ignoreCase = true) ->
             stringResource(Res.string.shelf_trending)
+        trimmed.equals("Made for you", ignoreCase = true) ->
+            stringResource(Res.string.shelf_made_for_you)
+        trimmed.equals("Your top mixes", ignoreCase = true) ->
+            stringResource(Res.string.shelf_your_top_mixes)
+        trimmed.equals("Jump back in", ignoreCase = true) ->
+            stringResource(Res.string.shelf_jump_back_in)
+        trimmed.equals("Uniquely yours", ignoreCase = true) ->
+            stringResource(Res.string.shelf_uniquely_yours)
+        trimmed.equals("Best of artists", ignoreCase = true) ->
+            stringResource(Res.string.shelf_best_of_artists)
+        trimmed.equals("Popular new releases", ignoreCase = true) ->
+            stringResource(Res.string.shelf_popular_new_releases)
+        trimmed.equals("Your favourite artists", ignoreCase = true) ||
+            trimmed.equals("Your favorite artists", ignoreCase = true) ->
+            stringResource(Res.string.shelf_your_favorite_artists)
+        trimmed.equals("Recent rotation", ignoreCase = true) ->
+            stringResource(Res.string.shelf_recent_rotation)
+        trimmed.equals("Your playlists", ignoreCase = true) ->
+            stringResource(Res.string.shelf_your_playlists)
+        trimmed.equals("Recommended for today", ignoreCase = true) ->
+            stringResource(Res.string.shelf_recommended_for_today)
         else -> title
     }
 }
@@ -979,12 +1227,18 @@ internal fun Shelf(
     currentSong: Song? = null,
     isPlaying: Boolean = false,
 ) {
-    Column(Modifier.padding(bottom = 26.dp)) {
+    Column(Modifier.padding(bottom = 24.dp)) {
         SectionHeader(shelf.title, shelf.subtitle)
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
+        BoxWithConstraints {
+        // Two cards split the row between them, so a short shelf fills its band
+        // instead of leaving a third of the width empty.
+        val twoUp = shelf.items.size == 2 &&
+            shelf.layout != ShelfLayout.LIST && shelf.layout != ShelfLayout.CIRCLES
+        val cardWidth = if (twoUp) (maxWidth - PAGE_GUTTER * 2 - 12.dp) / 2 else HOME_CARD_WIDTH
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             leadingCard?.let { card -> item(key = "leading") { card() } }
             items(shelf.items) { item ->
@@ -1003,9 +1257,13 @@ internal fun Shelf(
                         onLongPress = onItemLongPress?.let { { it(item) } },
                         isCurrent = isCurrentItem(item),
                         isPlaying = isCurrentItem(item) && isPlaying,
+                        // Home shows three cards across rather than two and a
+                        // sliver; the library pages keep the wider card.
+                        modifier = Modifier.width(cardWidth),
                     )
                 }
             }
+        }
         }
     }
 }
@@ -1037,8 +1295,8 @@ fun VideoShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(VIDEO_ASPECT)
-                .clip(RoundedCornerShape(12.dp))
-                .thumbnailBorder(RoundedCornerShape(12.dp))
+                .clip(LocalArtShape.current)
+                .thumbnailBorder(LocalArtShape.current)
                 .background(placeholderColor),
         ) {
             AsyncImage(
@@ -1081,7 +1339,7 @@ val VIDEO_CARD_WIDTH: Dp get() = if (VideoThumbnails.square) SHELF_CARD_WIDTH el
  * it rather than as a button bolted above them.
  */
 @Composable
-internal fun NewShelfCard(
+fun NewShelfCard(
     icon: ImageVector,
     label: String,
     subtitle: String,
@@ -1097,7 +1355,7 @@ internal fun NewShelfCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(LocalCardRadius.current))
                 .background(MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
@@ -1149,7 +1407,7 @@ private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp)),
+            .clip(RoundedCornerShape(LocalCardRadius.current)),
         contentAlignment = Alignment.Center,
     ) {
         MeshGradientBackground(
@@ -1169,7 +1427,7 @@ private fun ServiceCard(colors: List<Color>, trackKey: String, icon: ImageVector
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun ShelfCard(
+fun ShelfCard(
     item: ShelfItem,
     onClick: () -> Unit,
     onLongPress: (() -> Unit)? = null,
@@ -1191,7 +1449,7 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(12.dp)),
+                        .clip(RoundedCornerShape(LocalCardRadius.current)),
                     contentAlignment = Alignment.Center,
                 ) {
                     MeshGradientBackground(
@@ -1233,8 +1491,8 @@ internal fun ShelfCard(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .clip(RoundedCornerShape(12.dp))
-                        .thumbnailBorder(RoundedCornerShape(12.dp))
+                        .clip(LocalArtShape.current)
+                        .thumbnailBorder(LocalArtShape.current)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     AsyncImage(
@@ -1278,5 +1536,102 @@ internal fun ShelfCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+/** The quick-access block at the head of a feed: tiles two to a row, a small cover beside the name. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ShortcutGrid(
+    shelf: HomeShelf,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+) {
+    Column(Modifier.padding(horizontal = PAGE_GUTTER).padding(bottom = 24.dp)) {
+        shelf.items.chunked(2).forEach { pair ->
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                pair.forEach { item ->
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .longPressMenuClickable(
+                                onClick = { onItemClick(item) },
+                                onLongClick = onItemLongPress?.let { { it(item) } },
+                            ),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AsyncImage(
+                            model = item.thumbnailUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(56.dp).background(MaterialTheme.colorScheme.surface),
+                        )
+                        Text(
+                            text = item.title,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                        )
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** A row of round artist cards, the name centred under each. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun CircleShelf(
+    shelf: HomeShelf,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: ((ShelfItem) -> Unit)?,
+) {
+    Column(Modifier.padding(bottom = 24.dp)) {
+        SectionHeader(shelf.title, shelf.subtitle)
+        ShelfRow(
+            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            items(shelf.items) { item ->
+                Column(
+                    modifier = Modifier
+                        .width(120.dp)
+                        .longPressMenuClickable(
+                            onClick = { onItemClick(item) },
+                            onLongClick = onItemLongPress?.let { { it(item) } },
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    AsyncImage(
+                        model = item.thumbnailUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(120.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceVariant),
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
+            }
+        }
     }
 }

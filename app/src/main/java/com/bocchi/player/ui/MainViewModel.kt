@@ -33,6 +33,7 @@ import com.bocchi.player.data.model.SPOTIFY_PENDING_PREFIX
 import com.bocchi.player.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.bocchi.player.data.spotify.SpotifyImporter
 import com.bocchi.player.data.spotify.SpotifyLibrary
+import com.bocchi.player.data.spotify.SpotifyPlaylist
 import com.bocchi.player.data.spotify.SpotifyTrack
 import com.bocchi.player.data.lyrics.EmbeddedLyrics
 import com.bocchi.player.data.lyrics.LyricLine
@@ -40,6 +41,8 @@ import com.bocchi.player.data.lyrics.LyricsRepository
 import com.bocchi.player.data.lyrics.LyricsSource
 import com.bocchi.player.data.settings.AppSettings
 import com.bocchi.player.data.model.HOME_SOURCE_LOCAL
+import com.bocchi.player.data.model.HOME_SOURCE_MIXED
+import com.bocchi.player.data.model.MIXED_SOURCE_ORDER
 import com.bocchi.player.data.model.HOME_SOURCE_SPOTIFY
 import com.bocchi.player.data.model.HOME_SOURCE_YOUTUBE
 import com.bocchi.player.ui.navigation.AppNavigator
@@ -123,8 +126,14 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 
-/** What the Search tab searches: YouTube Music, or the Local Music folder on this device. */
-enum class SearchSource { YOUTUBE, LIBRARY, ADDONS }
+/**
+ * What the Search tab searches, in the order its segments are drawn.
+ *
+ * One source at a time, each answering the same query: the YouTube Music
+ * catalogue, the device's own files, the Spotify account, or the enabled
+ * addons. Nothing is merged into another source's page.
+ */
+enum class SearchSource { YOUTUBE, DEVICE, SPOTIFY, ADDONS }
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -243,8 +252,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val typeaheadResults: StateFlow<List<SearchResult>> = _typeaheadResults.asStateFlow()
 
     /** Where the Search tab looks — see [setSearchSource]. */
-    private val _searchSource = MutableStateFlow(SearchSource.LIBRARY)
+    private val _searchSource = MutableStateFlow(SearchSource.YOUTUBE)
     val searchSource: StateFlow<SearchSource> = _searchSource.asStateFlow()
+
+    /**
+     * The Spotify segment's answer for the submitted query. Null until
+     * something has been asked; an error when there is no Spotify session or
+     * Spotify refused the query.
+     */
+    private val _spotifyHits = MutableStateFlow<UiState<com.bocchi.player.data.spotify.SpotifySearchResults>?>(null)
+    val spotifyHits: StateFlow<UiState<com.bocchi.player.data.spotify.SpotifySearchResults>?> = _spotifyHits.asStateFlow()
+    private var spotifySearchJob: Job? = null
 
     /**
      * The Addons source's answer for the submitted query: every enabled addon
@@ -1591,6 +1609,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (_library.value is UiState.Success) refresh(Feed.LIBRARY)
     }
 
+    /** Each source's shelves in the mixed feed, keyed by source, and the order they stack in. */
+    private val mixedShelves = LinkedHashMap<String, List<HomeShelf>>()
+
     init {
         startSearchPipeline()
         viewModelScope.launch {
@@ -1636,6 +1657,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             // drop(1): the current value is just the count so far, not a play.
             PlaybackTracker.registeredPlays.drop(1).collect { homeStale = true }
+        }
+        viewModelScope.launch {
+            // A sample filed, which is not the same thing: registering a play
+            // needs an account to register it with, so a file on this phone
+            // never does it, and a minute of a track is already listening that
+            // Home's banner and rows are built from.
+            com.bocchi.player.data.stats.ListeningStats.revision.drop(1).collect { homeStale = true }
         }
         viewModelScope.launch {
             BoundedContextRequests.snapshot.collect { snapshot ->
@@ -1692,12 +1720,78 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     private var homeStale = false
 
+    /**
+     * The ids the Local page was last built from.
+     *
+     * A refresh has to tell this phone's own listening from listening that
+     * happened on YouTube, which lands in the same month of stats. Kept from the
+     * load rather than asked of the folder again: the folder is what the page
+     * already shows, and re-scanning it to answer a narrower question is work
+     * nobody asked for.
+     */
+    private var localLibraryIds: Set<String> = emptySet()
+
     /** Call when the home tab becomes visible. */
     fun onHomeShown() {
         if (!homeStale) return
         homeStale = false
+        if (AppSettings.homeSource.value == HOME_SOURCE_LOCAL) {
+            refreshLocalHomeRecents()
+            return
+        }
         // A first load already in flight will pick the new play up by itself.
         if (_home.value is UiState.Success) refreshHomeRecents()
+    }
+
+    /**
+     * Re-reads what was played into the Local home, in place.
+     *
+     * The banner and the row under it are the two things on this page that come
+     * from listening rather than from the library, and a track played while the
+     * tab was away changes both. Only they are swapped in: the rest of the page
+     * was read off the folder, which has not moved, and re-reading it would put
+     * a spinner where the page was every time the tab came back.
+     */
+    private fun refreshLocalHomeRecents() {
+        val identity = listenerKey()
+        val generation = homeLoadGeneration.get()
+        viewModelScope.launch {
+            val played = runCatching {
+                com.bocchi.player.data.stats.ListeningStats.summary(
+                    com.bocchi.player.data.stats.ReplayPeriod.THIS_MONTH,
+                )
+            }.getOrNull() ?: return@launch
+            // A full load that started meanwhile reads all of this itself.
+            if (!isCurrentHomeLoad(identity, generation)) return@launch
+            val current = (_home.value as? UiState.Success)?.data.orEmpty()
+            if (current.isEmpty()) return@launch
+            val onPage = current.flatMap { it.items }.associateBy { it.videoId }
+            val local = localLibraryIds.ifEmpty { onPage.keys.filterNotNull().toSet() }
+            val items = played.songs
+                .filter { it.song.videoId in local }
+                .sortedByDescending { it.lastPlayedMs }
+                .map { entry ->
+                // The row the page already has carries the folder's own title and
+                // the embedded art; the stats entry is the fallback for a track
+                // this page has never listed.
+                onPage[entry.song.videoId] ?: ShelfItem(
+                    title = entry.song.title,
+                    subtitle = entry.song.artist,
+                    thumbnailUrl = entry.song.thumbnailUrl,
+                    videoId = entry.song.videoId,
+                    browseId = null,
+                )
+            }
+            homeContinue.value = items.firstOrNull()
+            if (items.isEmpty()) return@launch
+            val recentTitle = text(R.string.home_local_recent)
+            if (current.none { it.title == recentTitle }) return@launch
+            _home.value = UiState.Success(
+                current.map { shelf ->
+                    if (shelf.title == recentTitle) shelf.copy(items = items.take(12)) else shelf
+                },
+            )
+        }
     }
 
     /**
@@ -1925,6 +2019,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 loadSpotifyHome()
                 return
             }
+            HOME_SOURCE_MIXED -> {
+                loadMixedHome(identity, generation)
+                return
+            }
             else -> {
                 loadLocalHome(identity, generation)
                 return
@@ -1980,16 +2078,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Home on the device's own files. The one source that needs neither an
      * account nor a connection, which is why it is the default.
      */
-    private fun loadLocalHome(identity: String?, generation: Long) {
+    private fun loadLocalHome(
+        identity: String?,
+        generation: Long,
+        publish: (List<HomeShelf>) -> Unit = { publishSourceShelves(HOME_SOURCE_LOCAL, it) },
+        /** Mixed: a part that cannot answer is simply absent, never an error over the page. */
+        quiet: Boolean = false,
+    ) {
         viewModelScope.launch {
             val ctx = getApplication<Application>()
             if (!LocalMediaRepository.hasStoragePermission(ctx)) {
                 _homePendingShelves.value = 0
                 _homeRecentlyPlayedLoading.value = false
-                _home.value = UiState.Error(text(R.string.home_local_no_permission))
+                if (quiet) publish(emptyList()) else _home.value = UiState.Error(text(R.string.home_local_no_permission))
                 return@launch
             }
             val songs = runCatching { LocalMediaRepository.getLocalMusicEnriched(ctx) }.getOrDefault(emptyList())
+            localLibraryIds = songs.map { it.videoId }.toSet()
             // Names and covers the library could not supply, asked for in the
             // background: the page is already drawn by the time an answer comes
             // back, and [TrackEnrichment.updated] re-reads it when one does.
@@ -1998,11 +2103,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _homePendingShelves.value = 0
             _homeRecentlyPlayedLoading.value = false
             if (songs.isEmpty()) {
-                _home.value = UiState.Error(text(R.string.home_local_empty))
+                if (quiet) publish(emptyList()) else _home.value = UiState.Error(text(R.string.home_local_empty))
                 return@launch
             }
+            val unknownArtist = text(R.string.unknown_artist)
             fun item(s: com.bocchi.player.data.model.Song) = ShelfItem(
-                title = s.title, subtitle = s.artist, thumbnailUrl = s.thumbnailUrl,
+                title = s.title,
+                subtitle = if (s.artist.equals("Unknown Artist", ignoreCase = true)) unknownArtist else s.artist,
+                thumbnailUrl = s.thumbnailUrl,
                 videoId = s.videoId, browseId = null,
             )
             // What he actually played, newest first, narrowed to the files on
@@ -2010,7 +2118,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             // the library in alphabetical order.
             val played = runCatching {
                 com.bocchi.player.data.stats.ListeningStats.summary(
-                    com.bocchi.player.data.stats.ReplayPeriod.THIS_MONTH,
+                    com.bocchi.player.data.stats.ReplayPeriod.ALL_TIME,
                 )
             }.getOrNull()
             val localById = songs.associateBy { it.videoId }
@@ -2019,16 +2127,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .sortedByDescending { it.lastPlayedMs }
             homeContinue.value = recent.firstOrNull()
                 ?.let { item(localById.getValue(it.song.videoId)) }
+            val mostPlayed = played?.songs.orEmpty()
+                .filter { localById.containsKey(it.song.videoId) && it.plays > 0 }
+                .sortedByDescending { it.plays }
+            val newest = songs.sortedByDescending { it.localDateAddedSeconds ?: 0L }
             val shelves = buildList {
+                if (recent.isNotEmpty()) {
+                    add(
+                        HomeShelf(
+                            text(R.string.home_local_played),
+                            recent.take(12).map { item(localById.getValue(it.song.videoId)) },
+                            text(R.string.home_local_played_sub),
+                            layout = ShelfLayout.LIST,
+                        ),
+                    )
+                }
                 add(
                     HomeShelf(
                         text(R.string.home_local_recent),
-                        (if (recent.isNotEmpty()) recent.map { localById.getValue(it.song.videoId) }
-                        else songs).take(12).map(::item),
+                        newest.take(12).map(::item),
                         text(R.string.home_local_recent_sub),
                         layout = ShelfLayout.LIST,
                     ),
                 )
+                if (mostPlayed.isNotEmpty()) {
+                    add(
+                        HomeShelf(
+                            text(R.string.home_local_most),
+                            mostPlayed.take(15).map { item(localById.getValue(it.song.videoId)) },
+                            text(R.string.home_local_most_sub),
+                        ),
+                    )
+                }
                 add(
                     HomeShelf(
                         text(R.string.home_local_all),
@@ -2055,14 +2185,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 artistsToShow.take(3).forEach { (name, list) ->
                     add(
                         HomeShelf(
-                            name,
+                            if (name.equals("Unknown Artist", ignoreCase = true)) unknownArtist else name,
                             list.take(15).map(::item),
                             text(R.string.home_made_for_you),
                         ),
                     )
                 }
             }
-            _home.value = UiState.Success(shelves)
+            publish(shelves)
         }
     }
 
@@ -2081,32 +2211,138 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _home.value = UiState.Error(text(R.string.home_spotify_signed_out))
                 return@launch
             }
-            val playlists = runCatching { SpotifyLibrary.playlists() }.getOrElse {
+            val shelves = spotifyShelves { base -> _home.value = UiState.Success(base) }
+            if (shelves.isEmpty()) {
                 _home.value = UiState.Error(text(R.string.home_spotify_unreachable))
                 return@launch
             }
-            if (playlists.isEmpty()) {
-                _home.value = UiState.Error(text(R.string.home_spotify_empty))
-                return@launch
+            _home.value = UiState.Success(shelves)
+        }
+    }
+
+    /**
+     * The Spotify part of Home, as shelves: the account's playlists with the
+     * public-API lists on top, then Spotify's own sections when its home query
+     * answers. Empty when the account cannot answer at all. [onBase] gets the
+     * playlist shelf first so the page is never waiting on the sections.
+     */
+    private suspend fun spotifyShelves(onBase: (List<HomeShelf>) -> Unit = {}): List<HomeShelf> {
+        val playlists = runCatching { SpotifyLibrary.playlists() }.getOrElse { return emptyList() }
+        if (playlists.isEmpty()) return emptyList()
+        // No owner line under the cover: on a shelf of ten playlists the same
+        // "Spotify" ten times is noise, and Local is the only source whose
+        // cards keep a second line.
+        fun card(playlist: com.bocchi.player.data.spotify.SpotifyPlaylist) = ShelfItem(
+            title = playlist.name,
+            subtitle = "",
+            thumbnailUrl = playlist.imageUrl,
+            videoId = null,
+            browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+        )
+        // The account's own playlists, drawn at once so the page is never
+        // waiting on the feed below it. Recently played comes back inside that
+        // feed as one of Spotify's own sections.
+        val base = HomeShelf(
+            text(R.string.home_spotify_shelf),
+            playlists.map(::card),
+        )
+        onBase(listOf(base))
+        val sections = runCatching {
+            SpotifyLibrary.home(java.util.TimeZone.getDefault().id)
+        }.getOrDefault(emptyList())
+        // Spotify's own layout cues: the untitled lead block is the
+        // quick-access grid, favourite artists are round, and the recent
+        // rotation is a list.
+        fun layoutOf(title: String): ShelfLayout {
+            val lower = title.lowercase(Locale.ROOT)
+            return when {
+                title.isBlank() -> ShelfLayout.GRID
+                "favorite artists" in lower || "favourite artists" in lower -> ShelfLayout.CIRCLES
+                "recent rotation" in lower -> ShelfLayout.LIST
+                else -> ShelfLayout.CARDS
             }
-            val items = playlists.map { playlist ->
-                ShelfItem(
-                    title = playlist.name,
-                    subtitle = playlist.owner.orEmpty(),
-                    thumbnailUrl = playlist.imageUrl,
-                    videoId = null,
-                    browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+        }
+        // One item is not a shelf: Spotify hands back sections that hold a
+        // single playlist, and a whole band of the feed for one cover reads as
+        // a bug. Two is the minimum anywhere on Home.
+        val feed = sections.filter { it.items.size >= 2 }.map { sec ->
+            HomeShelf(sec.title, sec.items.map(::card), layout = layoutOf(sec.title))
+        }
+        // Nothing is lost by that: a one-item section's playlist joins the
+        // account grid below instead.
+        val singles = sections.filter { it.items.size == 1 }.flatMap { it.items }.map(::card)
+        val inFeed = feed.flatMap { it.items }.map { it.browseId }.toHashSet()
+        val gridItems = (playlists.map(::card) + singles)
+            .distinctBy { it.browseId }
+            .filter { it.browseId !in inFeed }
+        // The grid is the way into a playlist, not a recommendation. When the
+        // feed already carries every playlist it has nothing left to say, so
+        // it is dropped rather than repeated; otherwise it sits after the
+        // second shelf, out of the way of what Spotify recommends.
+        if (gridItems.size < 2) return feed
+        val grid = HomeShelf(text(R.string.home_spotify_shelf), gridItems)
+        val at = minOf(2, feed.size)
+        return feed.take(at) + grid + feed.drop(at)
+    }
+
+    /**
+     * Publishes one source's shelves. On its own source that is the whole page;
+     * in [HOME_SOURCE_MIXED] it fills that source's slot and the page is
+     * rewritten in [MIXED_SOURCE_ORDER], so a slow source joins in place
+     * instead of arriving wherever it happens to finish.
+     */
+    private fun publishSourceShelves(source: String, shelves: List<HomeShelf>) {
+        if (AppSettings.homeSource.value != HOME_SOURCE_MIXED) {
+            _home.value = UiState.Success(shelves)
+            return
+        }
+        mixedShelves[source] = shelves
+        _home.value = UiState.Success(MIXED_SOURCE_ORDER.flatMap { mixedShelves[it].orEmpty() })
+    }
+
+    /**
+     * One feed out of the phone's files, the Spotify account and the YouTube
+     * Music account. Every part is asked at once and lands in its own place, so
+     * a part that is signed out, offline or empty leaves no hole and no error
+     * over the rest.
+     */
+    private fun loadMixedHome(identity: String?, generation: Long) {
+        mixedShelves.clear()
+        _home.value = UiState.Loading
+        _homePendingShelves.value = 0
+        _homeRecentlyPlayedLoading.value = false
+        var pending = if (_signedIn.value) 3 else 2
+        fun finish(source: String, shelves: List<HomeShelf>) {
+            publishSourceShelves(source, shelves)
+            pending -= 1
+            val current = _home.value
+            if (pending <= 0 && current is UiState.Success && current.data.isNullOrEmpty()) {
+                _home.value = UiState.Error(text(R.string.home_mixed_empty))
+            }
+        }
+        viewModelScope.launch {
+            launch {
+                loadLocalHome(
+                    identity,
+                    generation,
+                    publish = { finish(HOME_SOURCE_LOCAL, it) },
+                    quiet = true,
                 )
             }
-            _home.value = UiState.Success(
-                listOf(
-                    HomeShelf(
-                        text(R.string.home_spotify_shelf),
-                        items,
-                        text(R.string.home_spotify_note),
-                    ),
-                ),
-            )
+            launch {
+                val shelves = runCatching {
+                    spotifyShelves { base -> publishSourceShelves(HOME_SOURCE_SPOTIFY, base) }
+                }.getOrDefault(emptyList())
+                finish(HOME_SOURCE_SPOTIFY, shelves)
+            }
+            if (_signedIn.value) {
+                launch {
+                    val shelves = runCatching {
+                        YtMusicRepository.home().getOrNull()?.shelves.orEmpty()
+                    }.getOrDefault(emptyList())
+                    finish(HOME_SOURCE_YOUTUBE, shelves)
+                }
+            }
         }
     }
 
@@ -2210,6 +2446,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun isCurrentHomeLoad(identity: String?, generation: Long) =
         identity == listenerKey() && generation == homeLoadGeneration.get()
 
+    /** YouTube Music's trending shelves are not wanted on Home. */
+    private fun HomeShelf.isTrendingShelf(): Boolean =
+        title.contains("trending", ignoreCase = true)
+
     private fun publishHomeShelves(shelves: List<HomeShelf>, prepend: Boolean = false) {
         val existing = (_home.value as? UiState.Success)?.data.orEmpty()
         if (prepend) {
@@ -2222,7 +2462,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             })
             return
         }
-        val added = shelves.withoutRepeatsOf(existing)
+        val added = shelves.filterNot { it.isTrendingShelf() }.withoutRepeatsOf(existing)
             .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
         if (added.isNotEmpty()) _home.value = UiState.Success(existing + added)
     }
@@ -2237,7 +2477,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (identity != listenerKey()) return@onSuccess
             homeContinuation = feed.continuation
             homeSeenTitles.clear()
-            val shelves = feed.shelves.withoutRepeatsOf(emptyList())
+            val shelves = feed.shelves.filterNot { it.isTrendingShelf() }.withoutRepeatsOf(emptyList())
                 .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
             if (shelves.isNotEmpty()) _home.value = UiState.Success(shelves)
         }
@@ -2260,7 +2500,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             YtMusicRepository.moreHome(token).onSuccess { feed ->
                 if (identity == listenerKey()) {
                     val existing = (_home.value as? UiState.Success)?.data ?: emptyList()
-                    val added = feed.shelves.withoutRepeatsOf(existing)
+                    val added = feed.shelves.filterNot { it.isTrendingShelf() }.withoutRepeatsOf(existing)
                         .filter { homeSeenTitles.add(it.title.lowercase(Locale.ROOT)) }
                     // A page with nothing new signals the feed has looped back on
                     // itself rather than run dry with a token still attached —
@@ -2477,6 +2717,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _results.value = null
             addonSearchJob?.cancel()
             _addonResults.value = null
+            _spotifyHits.value = null
+            spotifySearchJob?.cancel()
             // The list is about to switch from search results to recent
             // searches (or the empty state) — without this it can keep
             // whatever scroll offset the results list was left at, landing
@@ -2488,6 +2730,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         searchSubmitted = false
         // The Library source answers from the device on every keystroke (see
         // [libraryResults]); YouTube's completions have nothing to add to it.
+        // Spotify answers as the text settles too: it used to wait for the search
+        // key, and a page that says "type a name" under a typed name read as a
+        // search that returns nothing.
+        if (_searchSource.value == SearchSource.SPOTIFY) {
+            runSpotifySearch(newValue.trim(), debounceMs = 600L)
+            return
+        }
         if (_searchSource.value != SearchSource.YOUTUBE) return
         // While typing, surface text completions — the pipeline already feeds
         // them through [suggestRequests] and publishes results via typeahead.
@@ -2500,15 +2749,96 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun submitSearch() {
         val q = _query.value.trim()
-        if (q.isEmpty() || _searchSource.value == SearchSource.LIBRARY) return
+        if (q.isEmpty()) return
         searchSubmitted = true
         _suggestions.value = emptyList()
         _typeaheadResults.value = emptyList()
-        if (_searchSource.value == SearchSource.ADDONS) {
-            runAddonSearch(q)
-            return
+        when (_searchSource.value) {
+            SearchSource.ADDONS -> runAddonSearch(q)
+            SearchSource.SPOTIFY -> runSpotifySearch(q)
+            // The device's answer follows the query on its own (see
+            // [libraryResults]); submitting re-reads the folder so files added
+            // since the last search are in the next answer.
+            SearchSource.DEVICE -> loadLibrarySongs()
+            SearchSource.YOUTUBE -> runSearch(refresh = true)
         }
-        runSearch(refresh = true)
+    }
+
+    /**
+     * Asks Spotify for the playlists matching [q], for its own segment.
+     *
+     * A page with nothing on it has to say why, so signed out and refused are
+     * errors with their own words rather than an empty list.
+     */
+    private fun runSpotifySearch(q: String, debounceMs: Long = 0L) {
+        spotifySearchJob?.cancel()
+        spotifySearchJob = viewModelScope.launch {
+            if (debounceMs > 0) kotlinx.coroutines.delay(debounceMs)
+            _spotifyHits.value = UiState.Loading
+            // Signed out only when there is no Spotify session at all. A session
+            // whose token could not be minted is Spotify not answering, which the
+            // listener can retry, not a reason to ask them to sign in again.
+            if (AppSettings.spotifySpdcToken.value.isBlank()) {
+                _spotifyHits.value = UiState.Error(text(R.string.search_spotify_signed_out))
+                return@launch
+            }
+            val tokens = runCatching { SpotifyLibrary.auth?.tokens() }.getOrNull()
+            if (tokens == null) {
+                _spotifyHits.value = UiState.Error(text(R.string.search_spotify_unreachable))
+                return@launch
+            }
+            // One more try after a failure, with a fresh token: an expired or
+            // refused bearer looks exactly like Spotify not answering.
+            var attempt = runCatching { SpotifyLibrary.search(q) }
+            if (attempt.isFailure && attempt.exceptionOrNull() !is kotlinx.coroutines.CancellationException) {
+                com.bocchi.player.data.canvas.SpotifyToken.invalidate()
+                kotlinx.coroutines.delay(600)
+                attempt = runCatching { SpotifyLibrary.search(q) }
+            }
+            _spotifyHits.value = attempt.fold(
+                onSuccess = { UiState.Success(it) },
+                onFailure = { UiState.Error(text(R.string.search_spotify_unreachable)) },
+            )
+        }
+    }
+
+    /**
+     * Spotify itself is browse-only here, so a Spotify song plays as its
+     * YouTube Music match (the same matcher the playlist pages use). [onResult]
+     * gets null when nothing matched.
+     */
+    fun playSpotifyTrack(track: com.bocchi.player.data.spotify.SpotifyTrack, onResult: (Song?) -> Unit) {
+        viewModelScope.launch {
+            val match = runCatching { SpotifyImporter.matchTrack(track) }.getOrNull()
+            onResult(match?.copy(thumbnailUrl = match.thumbnailUrl ?: track.imageUrl))
+        }
+    }
+
+    /**
+     * Opens the YouTube Music artist or album that is [name] (and [byArtist]
+     * for an album): Spotify's own artist and album pages are not available
+     * here. Calls [onMiss] when YouTube Music has no such page.
+     */
+    fun openMatchedSpotifyBrowse(name: String, byArtist: String?, artist: Boolean, imageUrl: String?, onMiss: () -> Unit) {
+        viewModelScope.launch {
+            val query = if (artist) name else listOfNotNull(name, byArtist).joinToString(" ")
+            val wanted = if (artist) BrowseType.ARTIST else BrowseType.ALBUM
+            val hits = runCatching {
+                YtMusicRepository.search(query, if (artist) SearchFilter.ARTISTS else SearchFilter.ALBUMS).getOrNull()
+            }.getOrNull()?.filterIsInstance<SearchResult.Browse>()?.map { it.item }?.filter { it.type == wanted }.orEmpty()
+            val pick = hits.firstOrNull { it.title.equals(name, ignoreCase = true) } ?: hits.firstOrNull()
+            if (pick == null) {
+                onMiss()
+                return@launch
+            }
+            openDetail(
+                browseId = pick.browseId,
+                title = pick.title,
+                subtitle = pick.subtitle,
+                thumbnailUrl = pick.thumbnailUrl ?: imageUrl,
+                type = wanted,
+            )
+        }
     }
 
     /**
@@ -2571,7 +2901,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _typeaheadResults.value = emptyList()
         _searchScrollReset.value += 1
         when (source) {
-            SearchSource.LIBRARY -> loadLibrarySongs()
+            SearchSource.DEVICE -> loadLibrarySongs()
+            SearchSource.SPOTIFY -> if (_query.value.isNotBlank()) runSpotifySearch(_query.value.trim())
             SearchSource.YOUTUBE -> submitSearch()
             SearchSource.ADDONS -> if (_query.value.isNotBlank()) submitSearch()
         }
@@ -4112,7 +4443,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         else -> message ?: text(R.string.something_went_wrong)
     }
 
-    private fun text(id: Int): String = getApplication<Application>().getString(id)
+    /**
+     * A string in the app's own language. The application context follows the
+     * phone's language, not the one picked inside the app (on Android 12 and
+     * older the per-app choice only reaches activities), so Home's shelf titles
+     * came out in English on an Arabic app.
+     */
+    private fun text(id: Int): String {
+        val app = getApplication<Application>()
+        val locale = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().get(0)
+            ?: return app.getString(id)
+        val config = android.content.res.Configuration(app.resources.configuration)
+        config.setLocale(locale)
+        return app.createConfigurationContext(config).getString(id)
+    }
 }
 
 /** Waits before each retry of a page's fill-in, as the service's own loader waits. */

@@ -437,7 +437,7 @@ private fun YearChrome(
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = "Replay ${year % 100}",
+                text = stringResource(R.string.replay_year_label, (year % 100).toString()),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.W700,
                 color = Color.White,
@@ -447,7 +447,7 @@ private fun YearChrome(
                 painter = painterResource(R.drawable.ic_logo),
                 contentDescription = null,
                 tint = Color.White.copy(alpha = 0.9f),
-                modifier = Modifier.size(width = 26.dp, height = 17.dp),
+                modifier = Modifier.size(width = 15.1.dp, height = 17.dp),
             )
             Spacer(Modifier.width(7.dp))
             Text(

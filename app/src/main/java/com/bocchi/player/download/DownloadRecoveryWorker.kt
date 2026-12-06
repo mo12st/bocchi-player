@@ -52,10 +52,10 @@ class DownloadRecoveryWorker(
         manager?.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "Download recovery",
+                applicationContext.getString(R.string.download_recovery_channel_name),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "Resuming downloads interrupted by a restart"
+                description = applicationContext.getString(R.string.download_recovery_channel_description)
                 setShowBadge(false)
             },
         )

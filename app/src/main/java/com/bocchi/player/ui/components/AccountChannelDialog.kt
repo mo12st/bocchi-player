@@ -112,7 +112,7 @@ fun AccountChannelDialog(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
-                    text = "Listen as",
+                    text = androidx.compose.ui.res.stringResource(com.bocchi.player.R.string.listen_as),
                     style = MaterialTheme.typography.bodyLarge.copy(
                         fontSize = 17.sp,
                         fontWeight = FontWeight.W600,
@@ -166,12 +166,12 @@ fun AccountChannelDialog(
             // and picking there means the session is read from a page already
             // showing the chosen channel rather than assembled from ids.
             AlertAction(
-                label = "Choose in YouTube Music",
+                label = androidx.compose.ui.res.stringResource(com.bocchi.player.R.string.choose_in_youtube_music),
                 emphasised = channels.isEmpty(),
                 onClick = onChooseInYouTube,
             )
             AlertRule()
-            AlertAction(label = "Close", emphasised = false, onClick = onDismiss)
+            AlertAction(label = androidx.compose.ui.res.stringResource(com.bocchi.player.R.string.close), emphasised = false, onClick = onDismiss)
         }
     }
 }

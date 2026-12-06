@@ -32,6 +32,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.bocchi.player.data.model.EightD
 import com.bocchi.player.sharedui.resources.Res
+import com.bocchi.player.sharedui.resources.eight_d_arc
+import com.bocchi.player.sharedui.resources.eight_d_drift
+import com.bocchi.player.sharedui.resources.eight_d_figure_eight
 import com.bocchi.player.sharedui.resources.eight_d_around
 import com.bocchi.player.sharedui.resources.eight_d_behind
 import com.bocchi.player.sharedui.resources.eight_d_chip
@@ -52,6 +55,9 @@ internal fun eightDModeName(mode: Int): String = when (mode) {
     EightD.BEHIND -> stringResource(Res.string.eight_d_behind)
     EightD.EAR -> stringResource(Res.string.eight_d_ear)
     EightD.SURROUND -> stringResource(Res.string.eight_d_surround)
+    EightD.ARC -> stringResource(Res.string.eight_d_arc)
+    EightD.FIGURE_EIGHT -> stringResource(Res.string.eight_d_figure_eight)
+    EightD.DRIFT -> stringResource(Res.string.eight_d_drift)
     else -> stringResource(Res.string.eight_d_off)
 }
 

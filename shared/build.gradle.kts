@@ -64,6 +64,12 @@ kotlin {
 }
 
 android {
+    // See app/build.gradle.kts: AGP 8.10's lint cannot read this project's
+    // Kotlin 2.3 metadata, so release lint is off until AGP moves past 8.11.
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
     namespace = "com.bocchi.player.shared"
     compileSdk = 36
     // Without a minSdk the library's manifest has no <uses-sdk>, which the

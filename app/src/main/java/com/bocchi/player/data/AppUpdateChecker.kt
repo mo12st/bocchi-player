@@ -53,8 +53,11 @@ object AppUpdateChecker {
 
     private const val CACHE_SUBDIR = "updates"
 
-    private const val LATEST_RELEASE_URL =
-        "https://api.github.com/repos/mo12st/bocchi-player/releases/latest"
+    // The list, not ".../releases/latest": GitHub's "latest" never returns a
+    // pre-release, and every test build is one, so a phone on 0.1.5 was told it
+    // was up to date while 0.1.6 sat on the releases page.
+    private const val RELEASES_URL =
+        "https://api.github.com/repos/mo12st/bocchi-player/releases?per_page=30"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -76,18 +79,38 @@ object AppUpdateChecker {
     @Volatile
     private var downloadCancelled = false
 
-    suspend fun check() = withContext(Dispatchers.IO) {
+    /** What a check found, for the Settings row; the launch check ignores it. */
+    sealed interface CheckResult {
+        data class Newer(val version: String) : CheckResult
+        data class UpToDate(val latest: String) : CheckResult
+        data object Failed : CheckResult
+    }
+
+    suspend fun check(): CheckResult = withContext(Dispatchers.IO) {
         runCatching {
-            val request = Request.Builder().url(LATEST_RELEASE_URL).build()
+            val request = Request.Builder().url(RELEASES_URL).build()
             val body = Http.client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) null else response.body?.string()
-            } ?: return@runCatching
-            val release = json.parseToJsonElement(body) as? JsonObject ?: return@runCatching
-            val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
-            val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
+            } ?: return@runCatching CheckResult.Failed
+            val releases = (json.parseToJsonElement(body) as? kotlinx.serialization.json.JsonArray)
+                ?.mapNotNull { it as? JsonObject }
+                ?.filter { it["draft"]?.jsonPrimitive?.contentOrNull != "true" }
+                ?.filter { r ->
+                    // Only releases that carry one of our APKs count.
+                    selectUpdateApk(r, Build.SUPPORTED_ABIS.toList(), BuildConfig.UPDATE_APK_PREFIX) != null
+                }
+                .orEmpty()
+            val release = releases.reduceOrNull { best, r ->
+                val a = r["tag_name"]?.jsonPrimitive?.contentOrNull?.removePrefix("v").orEmpty()
+                val b = best["tag_name"]?.jsonPrimitive?.contentOrNull?.removePrefix("v").orEmpty()
+                if (isNewer(a, b)) r else best
+            } ?: return@runCatching CheckResult.UpToDate(BuildConfig.VERSION_NAME)
+            val tag = release["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@runCatching CheckResult.Failed
+            val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return@runCatching CheckResult.Failed
             val asset = selectUpdateApk(release, Build.SUPPORTED_ABIS.toList(), BuildConfig.UPDATE_APK_PREFIX)
             val notes = release["body"]?.jsonPrimitive?.contentOrNull
-            val latest = tag.removePrefix("v")
+            // "0.1.38-bocchi-test" style tags: keep the dotted version only.
+            val latest = tag.removePrefix("v").substringBefore("-bocchi")
             if (isNewer(latest, BuildConfig.VERSION_NAME)) {
                 _available.value = UpdateInfo(
                     version = latest,
@@ -97,8 +120,11 @@ object AppUpdateChecker {
                     apkSize = asset?.size,
                     notes = notes,
                 )
+                CheckResult.Newer(latest)
+            } else {
+                CheckResult.UpToDate(latest)
             }
-        }
+        }.getOrDefault(CheckResult.Failed)
     }
 
     /**

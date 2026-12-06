@@ -9,4 +9,4 @@ files and in `LICENSE`.
 Bocchi. The `mo12st/Aria` repository it came from no longer exists, so this is the surviving
 copy: kept for reference and for porting features, and not part of the build.
 
-Fonts: Inter and Noto Kufi Arabic (SIL OFL 1.1). Icons: Material Icons (Apache 2.0).
+Fonts: Inter and Cairo (SIL OFL 1.1, licence in docs/licenses/Cairo-OFL.txt). Icons: Material Icons (Apache 2.0).

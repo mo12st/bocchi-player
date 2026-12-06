@@ -77,6 +77,7 @@ import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.CircularProgressIndicator
@@ -122,12 +123,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.bocchi.player.ui.theme.LocalThickProgress
 import androidx.compose.ui.unit.sp
 import com.bocchi.player.ui.components.LINE_FADE
 import com.bocchi.player.ui.graphics.fadingEdges
 import com.bocchi.player.ui.haptics.Haptic
 import com.bocchi.player.ui.haptics.rememberHaptics
 import com.bocchi.player.ui.icons.BocchiIcons
+import com.bocchi.player.sharedui.resources.eight_d_title
+import com.bocchi.player.sharedui.resources.sound_chip
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bocchi.player.data.NerdStats
 import com.bocchi.player.data.listentogether.PartyMember
@@ -168,7 +175,7 @@ internal fun playbackOriginText(song: Song, playedBy: String?): String =
         stringResource(Res.string.playing_radio, it)
     } ?: stringResource(
         Res.string.playing_from,
-        song.playbackSource ?: song.albumName ?: stringResource(Res.string.queue),
+        song.playbackSource?.let { PlaybackLabels.resolve(it) } ?: song.albumName ?: stringResource(Res.string.queue),
     )
 
 /**
@@ -205,6 +212,22 @@ internal fun PlaybackOriginCaption(
     )
 }
 
+/**
+ * Room for a blended text to draw past its own line box. The blend layer is
+ * only as big as the node it wraps, and the font's glyphs (Cairo especially)
+ * run past a tight line height, so the layer cut them off. This pads [chrome]'s
+ * node by [pad] top and bottom, inside the layer, and tells the layout the node
+ * is still its old height, so nothing around it moves.
+ */
+internal fun Modifier.chromeRoom(chrome: Modifier, pad: Dp = 4.dp): Modifier = this
+    .layout { measurable, constraints ->
+        val px = pad.roundToPx()
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, (placeable.height - 2 * px).coerceAtLeast(0)) { placeable.place(0, -px) }
+    }
+    .then(chrome)
+    .padding(vertical = pad)
+
 /** How far [PlayerScrubber] draws its times above the slot they are laid out in. */
 internal val SCRUBBER_LABEL_LIFT = 9.dp
 
@@ -240,6 +263,9 @@ internal fun PlayerScrubber(
     val reduceAnimation by PlayerSettings.reduceAnimation.collectAsStateWithLifecycle()
     // One clock for the bar and the "Mixing" label, so they breathe on the same beat.
     val mixPulse = rememberMixPulse({ mixBlend.value }, enabled = !reduceAnimation)
+    // The seek bar runs left to right in every language, elapsed on the left and
+    // remaining on the right, like the transport row above it.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Column(Modifier.fillMaxWidth()) {
         val ink = sliderInk()
         ThinSlider(
@@ -269,7 +295,7 @@ internal fun PlayerScrubber(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (dodged) Modifier.brightRowChrome(true) else Modifier.additiveChrome(chrome)),
+                    .chromeRoom(if (dodged) Modifier.brightRowChrome(true) else Modifier.additiveChrome(chrome)),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
@@ -303,7 +329,7 @@ internal fun PlayerScrubber(
                 MixingLabel(mixPulse, Modifier.align(Alignment.Center))
             }
         }
-    }
+    }    }
 }
 
 /**
@@ -329,7 +355,7 @@ private fun MixingLabel(pulse: MixPulse, modifier: Modifier = Modifier) {
                 // A buffer to fade through would cut the blend below off from the backdrop.
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             }
-            .additiveChrome(LocalPlayerChrome.current),
+            .chromeRoom(Modifier.additiveChrome(LocalPlayerChrome.current)),
         style = MaterialTheme.typography.labelMedium.copy(
             fontWeight = FontWeight.Medium,
             fontSize = (MaterialTheme.typography.labelMedium.fontSize.value + BADGE_SIZE_BUMP).sp,
@@ -661,6 +687,9 @@ internal fun TransportRow(
         active = animationsActive && !isLoading && playVector.root.size > 0 && pauseVector.root.size > 0,
         reduceMotion = reduceAnimation,
     )
+    // Media controls keep their left-to-right order in every language: previous on
+    // the left, next on the right, the way the arrows point.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         // SpaceAround, not SpaceEvenly: the outer margins take half a gap, so
@@ -713,6 +742,7 @@ internal fun TransportRow(
             skipMotion = nextMotion,
         )
     }
+    }
 }
 
 /** ThinSlider's fixed touch target at the volume bar's size: 10dp + 22dp. */
@@ -730,6 +760,8 @@ internal fun VolumeRow(
     onValueChangeFinished: () -> Unit,
 ) {
     val chrome = LocalPlayerChrome.current
+    // Quiet on the left, loud on the right, in every language, like the seek bar.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -746,8 +778,10 @@ internal fun VolumeRow(
             value = value(),
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
-            idleHeight = 6.dp,
-            activeHeight = 10.dp,
+            // The progress weight setting reaches the volume slider as well as
+            // the scrubber: it is the same control drawn twice.
+            idleHeight = if (LocalThickProgress.current) 10.dp else 6.dp,
+            activeHeight = if (LocalThickProgress.current) 16.dp else 10.dp,
             modifier = Modifier.weight(1f),
             vibrant = ink != null,
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
@@ -760,6 +794,7 @@ internal fun VolumeRow(
             tint = if (chrome) brightRowInk() else chromeWhite(0.5f),
             modifier = Modifier.size(20.dp).brightRowChrome(chrome),
         )
+    }
     }
 }
 
@@ -786,11 +821,17 @@ internal fun PlayerActionRow(
     onListenTogether: () -> Unit,
     /** Opens [ListenTogetherMembersSheet] rather than settings directly. */
     onOpenListenTogetherMembers: () -> Unit,
+    /** 8D lit in the capsule while a mode is on. */
+    eightDOn: Boolean = false,
+    onOpenEightD: () -> Unit = {},
+    onOpenSound: () -> Unit = {},
 ) {
     val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val inParty = rememberPartyBadge().inParty
     // Just the output glyph in the middle.
-    val compact = !queueOpen && !showPartyButton && !inParty
+    // The sound, 8D and output capsule is as wide as the queue one, so the glyphs
+    // either side never have to move closer in.
+    val compact = false
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Sized for the wider of the two capsules — the three-up one — whether
         // that or the output/party one is up, so the lyrics and queue glyphs
@@ -888,6 +929,9 @@ internal fun PlayerActionRow(
                     }
                 } else {
                     OutputPartyPill(
+                        eightDOn = eightDOn,
+                        onOpenEightD = onOpenEightD,
+                        onOpenSound = onOpenSound,
                         onOutput = onOpenOutput,
                         onParty = onListenTogether,
                         onOpenMembers = onOpenListenTogetherMembers,
@@ -1368,6 +1412,9 @@ private fun PillDivider() {
  */
 @Composable
 private fun OutputPartyPill(
+    eightDOn: Boolean,
+    onOpenEightD: () -> Unit,
+    onOpenSound: () -> Unit,
     onOutput: () -> Unit,
     onParty: () -> Unit,
     /** Who's in it, before the settings page — see [ListenTogetherMembersSheet]. */
@@ -1376,20 +1423,24 @@ private fun OutputPartyPill(
     val badge = rememberPartyBadge()
     val shown by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val output = rememberOutputGlyph()
-    // Party half hidden only outside a party: once in one, this is the way to
-    // who's in it. Without it the output glyph stands alone, drawn like the
-    // lyrics and queue glyphs either side rather than as half a capsule.
-    if (!shown && !badge.inParty) {
-        BottomGlyph(
-            icon = output.icon,
-            iconSize = output.size * (BOTTOM_ICON_SIZE / PILL_OUTPUT_SIZE),
-            contentDescription = stringResource(Res.string.audio_output),
-            onClick = onOutput,
+    // Sound and 8D live here, as icons, instead of as text chips under the row.
+    val partyVisible = shown || badge.inParty
+    Pill {
+        PillSegment(
+            icon = Icons.Rounded.Tune,
+            contentDescription = stringResource(Res.string.sound_chip),
+            onClick = onOpenSound,
             vibrant = true,
         )
-        return
-    }
-    Pill {
+        PillDivider()
+        PillSegment(
+            label = "8D",
+            contentDescription = stringResource(Res.string.eight_d_title),
+            onClick = onOpenEightD,
+            highlighted = eightDOn,
+            vibrant = true,
+        )
+        PillDivider()
         PillSegment(
             icon = output.icon,
             iconSize = output.size,
@@ -1397,28 +1448,21 @@ private fun OutputPartyPill(
             onClick = onOutput,
             vibrant = true,
         )
-        PillDivider()
-        PillSegment(
-            // Person rather than Groups: the three-person glyph is drawn half
-            // the height of Headphones and wider than the segment holding it,
-            // so the two halves of the capsule never looked like a pair.
-            icon = Icons.Rounded.Person,
-            iconSize = PILL_PARTY_SIZE,
-            // The count is here and nowhere else: spoken, it is the whole
-            // point of the control; drawn, it would cost the capsule its
-            // symmetry for something the caption below already implies.
-            contentDescription = if (badge.inParty) {
-                stringResource(Res.string.listen_together_open_count, badge.members)
-            } else {
-                stringResource(Res.string.listen_together_open)
-            },
-            // Already in a party, this opens who's in it rather than the
-            // settings page directly; there is nothing to create or join once
-            // there is a party, so [onParty] only ever fires beforehand.
-            onClick = if (badge.inParty) onOpenMembers else onParty,
-            highlighted = badge.inParty,
-            trailingLabel = badge.members.takeIf { badge.inParty }?.toString(),
-        )
+        if (partyVisible) {
+            PillDivider()
+            PillSegment(
+                icon = Icons.Rounded.Person,
+                iconSize = PILL_PARTY_SIZE,
+                contentDescription = if (badge.inParty) {
+                    stringResource(Res.string.listen_together_open_count, badge.members)
+                } else {
+                    stringResource(Res.string.listen_together_open)
+                },
+                onClick = if (badge.inParty) onOpenMembers else onParty,
+                highlighted = badge.inParty,
+                trailingLabel = badge.members.takeIf { badge.inParty }?.toString(),
+            )
+        }
     }
 }
 
@@ -1599,7 +1643,7 @@ internal fun OutputCaption(
         ?: stringResource(Res.string.listen_together_jam_unnamed)
     val captionModifier = Modifier
         .fillMaxWidth(0.65f)
-        .additiveChrome(LocalPlayerChrome.current)
+        .chromeRoom(Modifier.additiveChrome(LocalPlayerChrome.current))
         .clickable { if (badge.inParty) onOpenMembers() else onOpenOutput() }
     if (!badge.inParty && (outputFormat.bitPerfect || outputFormat.dacLimited)) {
         ShimmerText(
@@ -2396,4 +2440,16 @@ private fun TrackAnalysisState.localizedLabel(): String = when (this) {
     TrackAnalysisState.ANALYSING -> stringResource(Res.string.analysis_in_progress)
     TrackAnalysisState.WAITING -> stringResource(Res.string.waiting)
     TrackAnalysisState.FAILED -> stringResource(Res.string.failed)
+}
+
+/**
+ * Playback sources are stored as the words they had when playback began.
+ * The app installs a resolver that turns a stored built-in label back into
+ * the current language at display time.
+ */
+object PlaybackLabels {
+    @Volatile
+    var resolver: (String) -> String = { it }
+
+    fun resolve(label: String): String = resolver(label)
 }

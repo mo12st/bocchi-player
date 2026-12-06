@@ -60,6 +60,11 @@ class BocchiApplication : Application(), SingletonImageLoader.Factory, Configura
     }
 
     /** Asked for on first use rather than at launch; see [PlaylistSync.init]. */
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(base)
+        CrashReporter.install(this)
+    }
+
     override val workManagerConfiguration: Configuration
         get() = Configuration.Builder().build()
 
@@ -67,10 +72,31 @@ class BocchiApplication : Application(), SingletonImageLoader.Factory, Configura
     @kotlin.OptIn(ExperimentalComposeUiApi::class)
     override fun onCreate() {
         super.onCreate()
+        if (android.os.Build.VERSION.SDK_INT >= 28 && getProcessName().endsWith(":crash")) return
+        Crumb.mark("Application.onCreate begin")
+        // The 8D engine convolves measured head responses; the audio thread has
+        // no Context, so the assets are handed over once, here.
+        com.bocchi.player.playback.audio.HrtfBank.warm(assets)
+        installPlaybackLabelResolver()
+        registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
+            override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) { Crumb.mark("activity ${a.javaClass.simpleName} Created" + (if (a.isFinishing) " (finishing)" else "")) }
+            override fun onActivityStarted(a: android.app.Activity) { Crumb.mark("activity ${a.javaClass.simpleName} Started" + (if (a.isFinishing) " (finishing)" else "")) }
+            override fun onActivityResumed(a: android.app.Activity) { Crumb.mark("activity ${a.javaClass.simpleName} Resumed" + (if (a.isFinishing) " (finishing)" else "")) }
+            override fun onActivityPaused(a: android.app.Activity) { Crumb.mark("activity ${a.javaClass.simpleName} Paused" + (if (a.isFinishing) " (finishing)" else "")) }
+            override fun onActivityStopped(a: android.app.Activity) { Crumb.mark("activity ${a.javaClass.simpleName} Stopped" + (if (a.isFinishing) " (finishing)" else "")) }
+            override fun onActivityDestroyed(a: android.app.Activity) { Crumb.mark("activity ${a.javaClass.simpleName} Destroyed" + (if (a.isFinishing) " (finishing)" else "")) }
+            override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
+        })
+        Crumb.probeNativeLibs()
+        // The crash page runs in its own process and must not run app startup,
+        // which is the thing that may have just failed.
         // The player is drawn by the shared UI module; this is what it reads
         // underneath — settings, the Canvas decoder, outputs, the party.
+        Crumb.mark("AndroidStreamHooks.installEarly()")
         AndroidStreamHooks.installEarly()
+        Crumb.mark("PlayerPlatform.install(AndroidPlayerHost(this))")
         PlayerPlatform.install(AndroidPlayerHost(this))
+        Crumb.mark("com.bocchi.player.ui.AppUi.install(com.bocchi.player.ui.Andr")
         com.bocchi.player.ui.AppUi.install(com.bocchi.player.ui.AndroidAppUiHost)
         // The shared data layer (lyrics, the YouTube Music client) logs to
         // logcat on debug builds only, as the app's own DebugLog always has.
@@ -109,6 +135,9 @@ class BocchiApplication : Application(), SingletonImageLoader.Factory, Configura
         Innertube.appLanguage = { AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag() }
         migrateScriptOnlyAppLocale()
         LyricsTranslation.cacheDir = cacheDir
+        LyricsTranslation.persistentDir = filesDir
+        com.bocchi.player.auth.GeminiKeyStore.init(this)
+        LyricsTranslation.geminiKey = { com.bocchi.player.auth.GeminiKeyStore.get() }
         // PlaybackService shares this process, so seeding the cookie here means
         // stream resolution is authenticated from the first play onwards.
         authStore = AuthStore(this)
@@ -120,19 +149,23 @@ class BocchiApplication : Application(), SingletonImageLoader.Factory, Configura
         // threads racing to create it. Joined before onCreate returns, so
         // nothing that runs after startup can see any of them half open.
         val backgroundInit = thread(name = "startup-init") {
+            Crumb.mark("SourceRegistry.init(this)")
             SourceRegistry.init(this)
+            Crumb.mark("AndroidStreamHooks.initInnerTubeX(this)")
             AndroidStreamHooks.initInnerTubeX(this)
             // Its own directory: canvas clips are looping video, not audio, and
             // belong in a cache AudioCache's own limit and eviction policy were
             // never sized for. See CanvasCache's doc for why this one exists at
             // all — it is the fix for canvas clips re-fetching the same few
             // seconds of video from the network on every loop.
+            Crumb.mark("CanvasCache.init(this)")
             CanvasCache.init(this)
         }
         // Migration-safe: an old single cookie becomes the first encrypted
         // session, while newer installs restore the profile the listener chose.
         val restoredSession = authStore.activeSession
         if (restoredSession != null && authStore.activeAccountId == null) {
+            Crumb.mark("authStore.select(restoredSession.accountIdrestoredSession.ac")
             authStore.select(restoredSession.accountId, restoredSession.activeProfileId)
         }
         authStore.cookie = restoredSession?.cookie
@@ -150,31 +183,42 @@ class BocchiApplication : Application(), SingletonImageLoader.Factory, Configura
                 ?.let { Innertube.selectChannel(it.pageId, it.dataSyncId, it.authUser) }
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
+        Crumb.mark("AppSettings.init(thisauthStore)")
         AppSettings.init(this, authStore)
         // The durable scrobble queue: it has to be open before the first listen
         // can be accepted, and delivery starts from the flush below.
+        Crumb.mark("ScrobbleRetry.install(this)")
         ScrobbleRetry.install(this)
         // After AppSettings: fetches Automix's models as soon as Automix is on,
         // rather than waiting for the first song it would mix.
+        Crumb.mark("com.bocchi.player.playback.smart.AutomixModels.install(this)")
         com.bocchi.player.playback.smart.AutomixModels.install(this)
         // Restores the addon token, so the first search after a process restart
         // doesn't have to attest the device again.
+        Crumb.mark("com.bocchi.player.data.sources.addon.AddonAuth.init(this)")
         com.bocchi.player.data.sources.addon.AddonAuth.init(this)
         // Before anything resolves a track: an addon with `checkValidLossless`
         // is gated on this, and the gate reads "no" until it has looked.
+        Crumb.mark("com.bocchi.player.playback.audio.LosslessOutput.init(this)")
         com.bocchi.player.playback.audio.LosslessOutput.init(this)
         // Restores a party this device is still a member of, so a process death
         // mid-session is something the rest of the party never sees. The socket
         // and the clock offset are not restored — both are re-established on
         // the next connect, which is the only way to be sure they are current.
+        Crumb.mark("ListenTogether.init(this)")
         ListenTogether.init(this)
+        Crumb.mark("SearchHistory.init(this)")
         SearchHistory.init(this)
+        Crumb.mark("LastPlayed.init(this)")
         LastPlayed.init(this)
+        Crumb.mark("BoundedContextPersistence.init(this)")
         BoundedContextPersistence.init(this)
+        Crumb.mark("com.bocchi.player.playback.PartyPersonalQueueStash.init(this")
         com.bocchi.player.playback.PartyPersonalQueueStash.init(this)
         // Which tracks the listener has reverted to YouTube's own upload. Read
         // by [Song.toMediaItem], so it has to be open before the restart
         // snapshot below is turned back into queue items.
+        Crumb.mark("OriginalVersion.init(this)")
         OriginalVersion.init(this)
         // What's already saved to Downloads, and the playlist sync that reads
         // it. Both parsed on their own thread: [Downloads.init] decodes three
@@ -188,21 +232,26 @@ class BocchiApplication : Application(), SingletonImageLoader.Factory, Configura
         // including the orphan reclamation, which treats the record as its list
         // of live files — still sees a fully loaded one.
         val recordInit = thread(name = "startup-records") {
+            Crumb.mark("Downloads.init(this)")
             Downloads.init(this)
         }
         // The device's own listening record. Opened here rather than in
         // PlaybackService because the Replay page reads it from the UI side and
         // both live in this process — one owner, one directory.
+        Crumb.mark("ListeningStats.init(this)")
         ListeningStats.init(this)
         // After AppSettings, whose switch decides whether half of it runs.
+        Crumb.mark("ArtistFacts.init(this)")
         ArtistFacts.init(this)
         // One cache directory can only be opened once per process, and
         // PlaybackService shares this one — so it's opened here, not there.
+        Crumb.mark("AudioCache.init(this)")
         AudioCache.init(this)
         // The offscreen WebView that mints a Spotify access token from the
         // listener's own session cookie needs a Context, and nothing in the
         // suspend call chain that reaches it (a track's canvas lookup) has
         // one to hand — see SpotifyToken's doc for why.
+        Crumb.mark("SpotifyToken.init(this)")
         SpotifyToken.init(this)
         // A sideloaded update is just a new APK over the old one, so app data —
         // including whatever the old build left in the image cache — survives
@@ -225,13 +274,16 @@ class BocchiApplication : Application(), SingletonImageLoader.Factory, Configura
         // observer, and Android refuses addObserver off it. The join above is
         // what lets it read a record that is already loaded rather than racing
         // the decode.
+        Crumb.mark("PlaylistSync.init(this)")
         PlaylistSync.init(this)
         // Before anything could run a scheduled backup: its worker reads the
         // account and the schedule this loads.
+        Crumb.mark("com.bocchi.player.data.backup.DriveBackup.init(this)")
         com.bocchi.player.data.backup.DriveBackup.init(this)
         // Initialize LastFM with saved settings if available
         initLastfm()
         // The public "apps open right now" count; see Presence.
+        Crumb.mark("com.bocchi.player.data.presence.AndroidPresence.install(this")
         com.bocchi.player.data.presence.AndroidPresence.install(this)
         backgroundInit.join()
         // Offline packages no record points at are reclaimed away from the
@@ -380,6 +432,35 @@ class BocchiApplication : Application(), SingletonImageLoader.Factory, Configura
             AppCompatDelegate.setApplicationLocales(
                 androidx.core.os.LocaleListCompat.forLanguageTags(replacement),
             )
+        }
+    }
+}
+
+
+/**
+ * A stored playback label such as "Recently added" is English if playback
+ * began under an English app, so it is matched against the English text of
+ * the built-in shelf names and shown in the current app language.
+ */
+private fun android.app.Application.installPlaybackLabelResolver() {
+    val ids = intArrayOf(
+        R.string.home_local_recent,
+        R.string.home_local_played,
+        R.string.home_local_most,
+        R.string.home_local_all,
+    )
+    fun ctx(locale: java.util.Locale?): android.content.Context {
+        if (locale == null) return this
+        val config = android.content.res.Configuration(resources.configuration)
+        config.setLocale(locale)
+        return createConfigurationContext(config)
+    }
+    val english = ids.associateBy { ctx(java.util.Locale.ENGLISH).getString(it) }
+    com.bocchi.player.ui.player.PlaybackLabels.resolver = { label ->
+        val id = english[label]
+        if (id == null) label else {
+            val locale = androidx.appcompat.app.AppCompatDelegate.getApplicationLocales().get(0)
+            ctx(locale).getString(id)
         }
     }
 }

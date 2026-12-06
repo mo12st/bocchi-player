@@ -77,6 +77,10 @@ import com.bocchi.player.data.sources.AddonSource
 import com.bocchi.player.data.sources.SourceConfig
 import com.bocchi.player.data.sources.SourceHealth
 import com.bocchi.player.data.sources.SourceKind
+import com.bocchi.player.data.sources.displayLabel
+import com.bocchi.player.data.sources.displayTags
+import com.bocchi.player.data.sources.localizedName
+import com.bocchi.player.data.sources.localizedSourceMessage
 import com.bocchi.player.data.sources.SourceRegistry
 import com.bocchi.player.ui.components.AddonEditorAlert
 import dev.chrisbanes.haze.HazeState
@@ -823,7 +827,7 @@ private fun SourceRow(
                 .alpha(if (dimmed) 0.4f else 1f),
         ) {
             Text(
-                text = config.displayName,
+                text = config.localizedName(),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onBackground,
                 maxLines = 1,
@@ -979,13 +983,13 @@ private fun SourceConfig.statusLine(health: SourceHealth?): String = when {
     kind == SourceKind.JIOSAAVN -> stringResource(R.string.jiosaavn_mismatch_warning)
     // Downloads are a line of their own under this one — see [SourceRow].
     health is SourceHealth.Ok -> listOfNotNull(
-        health.detail,
-        kind.labels.take(3).joinToString(" · "),
+        health.detail?.let { localizedSourceMessage(it) },
+        kind.displayTags().take(3).joinToString(" · "),
     ).joinToString(" · ")
-    health is SourceHealth.Rejected -> health.reason
-    health is SourceHealth.Unreachable -> stringResource(R.string.source_unreachable, health.reason)
+    health is SourceHealth.Rejected -> localizedSourceMessage(health.reason)
+    health is SourceHealth.Unreachable -> stringResource(R.string.source_unreachable, localizedSourceMessage(health.reason))
     kind.needsServer -> stringResource(R.string.checking)
-    else -> kind.labels.take(3).joinToString(" · ")
+    else -> kind.displayTags().take(3).joinToString(" · ")
 }
 
 /**
@@ -1025,6 +1029,7 @@ internal fun SourceEditorAlert(
      * Save that skipped identification could store a config whose kind was
      * guessed, and the guess is exactly what this screen no longer makes.
      */
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     fun run(thenSave: Boolean) {
         busy = true
         status = null
@@ -1067,11 +1072,11 @@ internal fun SourceEditorAlert(
             status = when (health) {
                 is SourceHealth.Ok -> listOfNotNull(
                     connected,
-                    found.kind.label,
-                    health.detail,
+                    found.kind.displayLabel(ctx),
+                    health.detail?.let { localizedSourceMessage(ctx, it) },
                 ).joinToString(" · ")
-                is SourceHealth.Rejected -> health.reason
-                is SourceHealth.Unreachable -> health.reason
+                is SourceHealth.Rejected -> localizedSourceMessage(ctx, health.reason)
+                is SourceHealth.Unreachable -> localizedSourceMessage(ctx, health.reason)
             }
             busy = false
 
@@ -1091,7 +1096,7 @@ internal fun SourceEditorAlert(
         title = if (isNew) {
             stringResource(R.string.add_addon)
         } else {
-            config.displayName
+            config.localizedName()
         },
         description = stringResource(R.string.addon_url_description),
         urlValue = baseUrl,

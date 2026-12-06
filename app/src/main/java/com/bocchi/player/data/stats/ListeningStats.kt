@@ -239,6 +239,9 @@ object ListeningStats {
             bucket.days[day] = (bucket.days[day] ?: 0L) + playedMs
             dirty = true
         }
+        // Outside the lock: what listens to this only re-reads a page, and that
+        // is not worth holding the bucket shut for.
+        _revision.value++
     }
 
     /**
@@ -450,6 +453,18 @@ object ListeningStats {
 
     /** Bumped by [peersChanged], for a page that should redraw when it does. */
     val peerRevision: StateFlow<Int> = _peerRevision.asStateFlow()
+
+    private val _revision = MutableStateFlow(0L)
+
+    /**
+     * Bumped on every sample filed.
+     *
+     * For anything built out of this device's own listening — the banner at the
+     * head of Home, the row under it. It says the answer moved, not what the
+     * answer is; a page that cares re-reads [summary], which is cheap because
+     * the month is already open.
+     */
+    val revision: StateFlow<Long> = _revision.asStateFlow()
 
     private fun read(key: String): StoredBucket? {
         val file = File(directory, "$key.json")

@@ -31,6 +31,13 @@
     <string name="downloaded_songs">Downloaded songs</string>
     <string name="local_music">Local Music</string>
     <string name="search_source_youtube" translatable="false">YouTube</string>
+    <string name="search_source_device">Your device</string>
+    <string name="search_source_spotify" translatable="false">Spotify</string>
+    <string name="search_spotify_hint">Search Spotify</string>
+    <string name="search_spotify_empty">Type a name to search Spotify.</string>
+    <string name="search_spotify_no_results">Nothing on Spotify for \"%1$s\".</string>
+    <string name="search_spotify_signed_out">Sign in to Spotify to search it.</string>
+    <string name="search_spotify_unreachable">Spotify did not answer. Try again.</string>
     <string name="search_source_addons">Addons</string>
     <string name="search_addons_none">No addons are enabled. Add one in Settings → Sources.</string>
     <string name="addon_blocked_title">Can\'t play this song</string>
@@ -41,6 +48,7 @@
     <string name="download_addon_needs_lossless_output">%1$s only serves music while wired, USB or LDAC-class headphones are connected. Downloads skip it until one is, so your songs are being saved from your other sources instead.</string>
     <string name="audio_files_on_device">Audio files on device</string>
     <string name="on_device">On Device</string>
+    <string name="library_from_device">From your device</string>
     <string name="playlists">Playlists</string>
     <string name="new_playlist">New playlist</string>
     <string name="saved_to_youtube_music">Saved to YouTube Music</string>
@@ -352,30 +360,6 @@
     <string name="show_nerd_stats_subtitle">Codec, bitrate and sample rate on the player</string>
     <string name="show_listen_together_button">Show Listen Together button</string>
     <string name="show_listen_together_button_subtitle">Off, the player shows only the audio output button between lyrics and the queue</string>
-    <string name="app_icon">App icon</string>
-    <string name="app_icon_default">Default</string>
-    <string name="app_icon_monochrome" translatable="false">Monochrome</string>
-    <string name="app_icon_liquid_glass" translatable="false">Liquid Glass</string>
-    <string name="app_icon_liquid_glass_dark" translatable="false">Liquid Glass Dark</string>
-    <string name="app_icon_liquid_glass_clear" translatable="false">Liquid Glass Clear</string>
-    <string name="app_icon_liquid_glass_clear_dark" translatable="false">Liquid Glass Clear Dark</string>
-    <string name="app_icon_samsung_glass" translatable="false">Samsung Glass</string>
-    <string name="app_icon_samsung_glass_dark" translatable="false">Samsung Glass Dark</string>
-    <string name="app_icon_samsung_glass_clear" translatable="false">Samsung Glass Clear</string>
-    <string name="app_icon_samsung_glass_clear_dark" translatable="false">Samsung Glass Clear Dark</string>
-    <string name="app_icon_pixel_glass" translatable="false">Pixel Glass</string>
-    <string name="app_icon_pixel_glass_dark" translatable="false">Pixel Glass Dark</string>
-    <string name="app_icon_pixel_glass_clear" translatable="false">Pixel Glass Clear</string>
-    <string name="app_icon_pixel_glass_clear_dark" translatable="false">Pixel Glass Clear Dark</string>
-    <string name="app_icon_neon_silver" translatable="false">Neon Silver</string>
-    <string name="app_icon_neon_cyan" translatable="false">Neon Cyan</string>
-    <string name="app_icon_neon_violet" translatable="false">Neon Violet</string>
-    <string name="app_icon_samsung_neon_silver" translatable="false">Samsung Neon Silver</string>
-    <string name="app_icon_samsung_neon_cyan" translatable="false">Samsung Neon Cyan</string>
-    <string name="app_icon_samsung_neon_violet" translatable="false">Samsung Neon Violet</string>
-    <string name="app_icon_pixel_neon_silver" translatable="false">Pixel Neon Silver</string>
-    <string name="app_icon_pixel_neon_cyan" translatable="false">Pixel Neon Cyan</string>
-    <string name="app_icon_pixel_neon_violet" translatable="false">Pixel Neon Violet</string>
     <string name="theme">Theme</string>
     <string name="font">Font</string>
     <string name="font_default">Default</string>
@@ -873,6 +857,10 @@
     <string name="local_music_folder">Local music folder</string>
     <string name="sort_music">Sort music</string>
     <string name="sort_title_ascending">Alphabetical (A to Z)</string>
+    <string name="sort_compact_title_asc">A - Z</string>
+    <string name="sort_compact_title_desc">Z - A</string>
+    <string name="sort_compact_date_added">Newest</string>
+    <string name="sort_compact_date_modified">Modified</string>
     <string name="sort_title_descending">Alphabetical (Z to A)</string>
     <string name="sort_date_added">Date added (newest first)</string>
     <string name="sort_date_added_oldest">Date added (oldest first)</string>
@@ -1504,6 +1492,10 @@
     <string name="home_local_empty">No music on this device yet. Add songs to your Music folder and they show up here.</string>
     <string name="home_local_recent">Recently added</string>
     <string name="home_local_recent_sub">Newest on your device</string>
+    <string name="home_local_played">Recently played</string>
+    <string name="home_local_played_sub">What you listened to lately</string>
+    <string name="home_local_most">Most played</string>
+    <string name="home_local_most_sub">Your favourites on this phone</string>
     <string name="home_local_all">Your music</string>
     <string name="home_local_all_sub">Tap to play</string>
     <string name="home_youtube_signed_out">Sign in to YouTube Music to see this feed. Your own files are on Local and play with no account.</string>
@@ -1511,7 +1503,13 @@
     <string name="home_spotify_unreachable">Spotify could not be reached. Local music still plays with no connection.</string>
     <string name="home_spotify_empty">No Spotify playlists on this account.</string>
     <string name="home_spotify_shelf">Spotify playlists</string>
+    <string name="home_spotify_top">Your top tracks</string>
     <string name="home_spotify_note">Browse only. Spotify does not allow playback here</string>
+    <string name="update_title">Update available</string>
+    <string name="update_body">Bocchi %1$s is out. You have %2$s.</string>
+    <string name="update_get">Download</string>
+    <string name="update_later">Later</string>
+    <string name="home_mixed_empty">Nothing to show yet. Add songs to your phone, or sign in to Spotify or YouTube Music.</string>
     <string name="sound_preset">Sound preset</string>
     <string name="sound_preset_off">Off</string>
     <string name="sound_preset_radio">Radio</string>
@@ -1521,7 +1519,13 @@
     <string name="sound_preset_bass">Bass boost</string>
     <string name="sound_preset_vocal">Vocal</string>
     <string name="sound_preset_night">Night</string>
-    <string name="sound_preset_karaoke">Karaoke</string>
+    <string name="sound_preset_karaoke">Vocal reducer</string>
+    <string name="sound_preset_bright">Bright</string>
+    <string name="sound_preset_warm">Warm</string>
+    <string name="sound_preset_wide">Wide stereo</string>
+    <string name="sound_preset_mono">Mono</string>
+    <string name="sound_preset_lofi">Lo-fi</string>
+    <string name="sound_preset_noisy">Noisy place</string>
     <string name="sound_sheet_title">Sound</string>
     <string name="sound_sheet_subtitle">Everything that shapes the sound, while the music keeps playing.</string>
     <string name="sound_group_8d">8D audio</string>
@@ -1537,6 +1541,11 @@
     <string name="eight_d_behind">Behind</string>
     <string name="eight_d_ear">In your ear</string>
     <string name="eight_d_surround">Surround</string>
+    <string name="eight_d_arc">Arc</string>
+    <string name="eight_d_figure_eight">Figure eight</string>
+    <string name="eight_d_drift">Drift</string>
+    <string name="eight_d_360">360</string>
+    <string name="eight_d_360_no_sensor">This phone has no rotation sensor, so 360 holds the sound in front.</string>
     <string name="home_made_for_you">Made for you</string>
     <string name="download_folder">Download folder</string>
     <string name="download_folder_hint">Folder name</string>
@@ -1546,4 +1555,154 @@
     <string name="edit_tags">Edit name and tags</string>
     <string name="song_title">Title</string>
     <string name="edit_tags_note">Saved in Bocchi only. Your file is not changed.</string>
+    <string name="choose_in_youtube_music">Choose in YouTube Music</string>
+    <string name="replay_year_label">Replay %1$s</string>
+    <string name="source_kind_addon">Addon</string>
+    <string name="source_kind_custom_module">Custom module</string>
+    <string name="source_kind_module">Module source</string>
+    <string name="source_tag_lossless">Lossless</string>
+    <string name="source_tag_hi_res">Hi-Res</string>
+    <string name="source_tag_plugins">Plugins</string>
+    <string name="source_tag_high_quality">High Quality</string>
+    <string name="source_tag_lossy">Lossy</string>
+    <string name="source_tag_full_catalogue">Full catalogue</string>
+    <string name="source_tag_radio">Radio</string>
+    <string name="source_msg_addon_url_required">An addon URL is required</string>
+    <string name="source_msg_module_url_required">A module index URL is required</string>
+    <string name="source_msg_no_module_index">Could not reach the module index</string>
+    <string name="source_msg_no_manifest">No manifest · search works</string>
+    <string name="source_msg_failed">Failed</string>
+    <string name="source_msg_needs_lossless_output">This addon only works with a lossless output — use a lossless supported device</string>
+    <string name="source_msg_no_addon">Could not reach the addon</string>
+    <string name="download_recovery_channel_name">Download recovery</string>
+    <string name="download_recovery_channel_description">Resuming downloads interrupted by a restart</string>
+    <string name="lyrics_src_detail_lrc_red">Apple timings by recording, syllable by syllable</string>
+    <string name="lyrics_src_detail_bini">The same Apple timings, matched on the recording itself</string>
+    <string name="lyrics_src_detail_better">Apple Music timings, word by word</string>
+    <string name="lyrics_src_detail_portato">QQ Music karaoke timings through BetterLyrics</string>
+    <string name="lyrics_src_detail_plus">Syllable by syllable, on community mirrors</string>
+    <string name="lyrics_src_detail_simp">Matched on the video, so never the wrong edit</string>
+    <string name="lyrics_src_detail_unison">Contributed by listeners, so it has what nobody licensed</string>
+    <string name="lyrics_src_detail_transcript">Timed captions matched to the exact playing video</string>
+    <string name="lyrics_src_detail_ytm">Timed lyrics from the playing video\'s Lyrics tab</string>
+    <string name="lyrics_src_detail_megalobiz">Community-made, whole-line LRC</string>
+    <string name="lyrics_src_detail_kugou">Whole lines, strong outside the English catalogue</string>
+    <string name="lyrics_src_detail_lrclib">Whole lines only, and always up</string>
+    <string name="lyrics_src_detail_genius">Plain text fallback, massive web catalogue</string>
+    <string name="lyrics_src_label_captions">YouTube captions</string>
+    <string name="perm_media_title">Bocchi needs to see your music</string>
+    <string name="perm_media_body">Allow access to audio files so Bocchi can list and play the songs on your phone. Nothing is uploaded.</string>
+    <string name="perm_media_denied">Permission was turned off. Open the app settings, then Permissions, and allow Music and audio (or Storage).</string>
+    <string name="perm_media_allow">Allow access</string>
+    <string name="perm_media_open_settings">Open settings</string>
+    <string name="perm_media_scanning">Scanning your music…</string>
+    <string name="perm_media_none_found">No audio files found on this device</string>
+    <string name="gemini_key_title">Gemini API key</string>
+    <string name="gemini_key_none">Not set. Egyptian translation uses the free endpoint.</string>
+    <string name="gemini_key_saved">Saved (%1$s). Egyptian translation uses Gemini.</string>
+    <string name="gemini_key_explainer">Paste your own Gemini API key from Google AI Studio. It is stored encrypted on this device and never shown again. Lyrics are sent to Google when a key is set. With no key the free endpoint is used.</string>
+    <string name="gemini_key_field">API key</string>
+    <string name="gemini_key_test">Test key</string>
+    <string name="gemini_key_save">Save</string>
+    <string name="gemini_key_clear">Remove key</string>
+    <string name="gemini_key_saved_ok">Key saved.</string>
+    <string name="gemini_key_save_failed">Could not save: this device\'s secure storage is unavailable.</string>
+    <string name="gemini_key_cleared">Key removed.</string>
+    <string name="gemini_key_testing">Testing…</string>
+    <string name="gemini_key_works">The key works.</string>
+    <string name="gemini_key_nothing_to_test">Type a key or save one first.</string>
+    <string name="color_theme">Color theme</string>
+    <string name="color_theme_bocchi">Bocchi</string>
+    <string name="color_theme_classic">Classic Bocchi</string>
+    <string name="app_icon">App icon</string>
+    <string name="app_icon_coral">Coral</string>
+    <string name="app_icon_violet">Violet</string>
+    <string name="app_icon_cyan">Cyan</string>
+    <string name="app_icon_green">Green</string>
+    <string name="app_icon_ink">Ink</string>
+    <string name="app_icon_light">Light</string>
+    <string name="app_icon_note">Changing this changes the icon on your home screen. Some launchers take it away and put it back while they switch, and a few close the app to do it. Nothing else about the app changes.</string>
+    <string name="color_theme_amoled">AMOLED black</string>
+    <string name="color_theme_ocean">Ocean</string>
+    <string name="color_theme_forest">Forest</string>
+    <string name="color_theme_rose">Rose</string>
+    <string name="color_theme_sunset">Sunset</string>
+    <string name="color_theme_custom">Custom</string>
+    <string name="color_theme_amoled_note">True black applies in dark mode. Light mode keeps the light colors.</string>
+    <string name="settings_audio">Audio and effects</string>
+    <string name="settings_sound">Output and sound</string>
+    <string name="settings_services">Spotify and YouTube</string>
+    <string name="settings_languages">Languages and translation</string>
+    <string name="lyrics_and_translation">Lyrics and translation</string>
+    <string name="settings_about">About</string>
+    <string name="settings_license">License</string>
+    <string name="settings_license_value">GPLv3</string>
+    <string name="color_theme_spotify">Green and black</string>
+    <string name="color_theme_apple">White and red</string>
+    <string name="color_theme_ytmusic">Black and red</string>
+    <string name="color_theme_vinyl">Record player</string>
+    <string name="color_theme_ipod">Classic player</string>
+    <string name="update_check">Check for update</string>
+    <string name="update_checking">Checking GitHub releases…</string>
+    <string name="update_current_only">Current version %1$s</string>
+    <string name="update_current_latest">Current %1$s · Latest %2$s</string>
+    <string name="update_up_to_date">You are up to date (%1$s)</string>
+    <string name="update_check_failed">Could not reach GitHub. Try again.</string>
+    <string name="update_action">Update to %1$s</string>
+    <string name="update_install">Install %1$s</string>
+    <string name="update_cancel_download">Cancel download</string>
+    <string name="update_downloading">Downloading… %1$d%%</string>
+    <string name="update_hint">Downloads the APK and checks its SHA-256. Android then shows its own install screen, and Bocchi needs the “install unknown apps” permission once.</string>
+    <string name="update_ready_hint">Downloaded and verified. Android will ask you to confirm the install.</string>
+    <string name="update_no_apk">This release has no APK for your device. Tap to open the release page.</string>
+    <string name="spotify_no_match">Could not find that on YouTube Music.</string>
+    <string name="art_shape">Cover shape</string>
+    <string name="art_shape_square">Square</string>
+    <string name="art_shape_rounded">Rounded</string>
+    <string name="art_shape_circle">Circle</string>
+    <string name="progress_style">Progress bar</string>
+    <string name="progress_style_thin">Thin</string>
+    <string name="progress_style_thick">Thick</string>
+    <string name="tab_labels">Tab bar labels</string>
+    <string name="notification_buttons">Notification buttons</string>
+    <string name="notification_buttons_both">Favourite + shuffle</string>
+    <string name="notification_buttons_favorite">Favourite only</string>
+    <string name="notification_buttons_none">None</string>
+    <string name="start_screen">Start screen</string>
+    <string name="start_screen_home">Home</string>
+    <string name="start_screen_library">Library</string>
+    <string name="mini_player_tap">Mini player tap</string>
+    <string name="mini_player_tap_player">Open player</string>
+    <string name="mini_player_tap_play">Play / pause</string>
+    <string name="image_cache_size">%1$d MB in use</string>
+    <string name="hide_short_tracks">Hide short tracks</string>
+    <string name="hide_short_tracks_30">Under 30s</string>
+    <string name="hide_short_tracks_60">Under 60s</string>
+    <string name="pause_on_unplug">Pause when headphones unplug</string>
+    <string name="pause_on_unplug_subtitle">Off keeps the music playing through the phone\'s speaker.</string>
+    <string name="keep_screen_awake">Keep the screen awake</string>
+    <string name="keep_screen_awake_subtitle">While Now Playing is open.</string>
+    <string name="high_contrast">High contrast</string>
+    <string name="high_contrast_subtitle">Stronger text and outlines, for sunlight.</string>
+    <string name="text_size">Text size</string>
+    <string name="text_size_small">Small</string>
+    <string name="text_size_default">Default</string>
+    <string name="text_size_large">Large</string>
+    <string name="text_size_larger">Larger</string>
+    <string name="look_corners">Corners</string>
+    <string name="look_labels">Section labels</string>
+    <string name="look_heading">Heading size</string>
+    <string name="look_theme">Theme</string>
+    <string name="look_small">Small</string>
+    <string name="look_medium">Medium</string>
+    <string name="look_large">Large</string>
+    <string name="look_caps">Capitals</string>
+    <string name="look_normal">Normal</string>
+    <string name="look_smaller">Smaller</string>
+    <string name="look_larger">Larger</string>
+    <string name="app_theme">Style</string>
+    <string name="app_theme_classic">Classic</string>
+    <string name="app_theme_paper">Paper</string>
+    <string name="app_theme_glass">Deep Glass</string>
+    <string name="app_theme_poster">Poster</string>
 </resources>

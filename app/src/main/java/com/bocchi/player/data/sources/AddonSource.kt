@@ -499,7 +499,7 @@ class AddonSource(
         client.clearCompletedTrackCalls()
     }
 
-    private companion object {
+    companion object {
         const val TAG = "Bocchi"
 
         /** What a gated addon's health says, for the editor's Test line. The sources list draws its own. */

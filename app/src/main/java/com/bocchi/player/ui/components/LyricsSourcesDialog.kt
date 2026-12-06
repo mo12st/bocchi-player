@@ -497,7 +497,7 @@ private fun ReorderableSourceList(
                         )
                         Column(Modifier.weight(1f)) {
                             Text(
-                                text = source.label,
+                                text = source.displayLabel(),
                                 style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp),
                                 color = MaterialTheme.colorScheme.onSurface
                                     .copy(alpha = if (toggleable) 1f else 0.5f),
@@ -505,7 +505,7 @@ private fun ReorderableSourceList(
                                 overflow = TextOverflow.Ellipsis,
                             )
                             Text(
-                                text = source.detail,
+                                text = source.displayDetail(),
                                 style = MaterialTheme.typography.bodyMedium.copy(fontSize = 12.sp, lineHeight = 15.sp),
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
                                 maxLines = 2,

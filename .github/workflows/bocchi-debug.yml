@@ -1,0 +1,21 @@
+name: Bocchi debug APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Arabic audit (fails if any visible string would show in English)
+        run: python3 ci/arabic_audit.py
+      - uses: actions/setup-java@v4
+        with: { java-version: '17', distribution: temurin, cache: gradle }
+      - name: Empty local.properties
+        run: touch local.properties
+      - name: Build prod debug APK
+        run: chmod +x gradlew && ./gradlew :app:assembleProdDebug --no-daemon --stacktrace
+      - uses: actions/upload-artifact@v4
+        with: { name: bocchi-fork-debug, path: app/build/outputs/apk/prod/debug/*.apk, if-no-files-found: error }

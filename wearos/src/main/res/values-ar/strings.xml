@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="connecting">بيتوصل…</string>
+    <string name="no_phone_title">الموبايل مش متوصل</string>
+    <string name="no_phone_body">افتح بوتشي على موبايلك وخليه قريب من ساعتك.</string>
+    <string name="retry">حاول تاني</string>
+    <string name="nothing_playing">مفيش حاجة شغالة</string>
+    <string name="nothing_playing_body">شغّل أي حاجة في بوتشي على موبايلك.</string>
+    <string name="resume">كمّل</string>
+    <string name="up_next">الجاي</string>
+    <string name="queue_empty">مفيش حاجة جاية</string>
+    <string name="loading">بيحمّل…</string>
+    <string name="playing_now">شغّال دلوقتي</string>
+    <string name="more">المزيد</string>
+    <string name="shuffle">عشوائي</string>
+    <string name="repeat">تكرار</string>
+    <string name="repeat_off">مقفول</string>
+    <string name="repeat_all">الكل</string>
+    <string name="repeat_one">واحدة</string>
+    <string name="on">شغّال</string>
+    <string name="off">مقفول</string>
+    <string name="love">إعجاب</string>
+    <string name="loved">معجب</string>
+    <string name="volume">الصوت</string>
+    <string name="on_phone">على الموبايل</string>
+    <string name="play">تشغيل</string>
+    <string name="pause">إيقاف مؤقت</string>
+    <string name="next">التالي</string>
+    <string name="previous">السابق</string>
+    <string name="output">المخرج</string>
+    <string name="this_watch">الساعة دي</string>
+    <string name="watch_speaker">سماعة الساعة أو السماعات</string>
+    <string name="on_phone_output">على الموبايل</string>
+    <string name="phone_speaker">سماعة الموبايل</string>
+    <string name="wired_headphones">سماعات بسلك</string>
+    <string name="usb_audio">صوت USB</string>
+    <string name="hdmi">HDMI</string>
+    <string name="other_output">مخرج تاني</string>
+    <string name="moving_to_watch">بينتقل للساعة…</string>
+    <string name="update_channel">التحديثات</string>
+    <string name="update_ready">تحديث بوتشي جاهز</string>
+    <string name="update_tap">دوس علشان تثبّت التحديث من موبايلك.</string>
+</resources>

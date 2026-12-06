@@ -1,10 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The Bocchi mark: three waves, his own curve. One fixed coral, never tinted by
+  the theme and never wired to the launcher icon picker, which only ever changes
+  the launcher icon.
+
+  Viewport is the mark's own bounding box in his source file (115.0..214.75 by
+  113.25..225.75), so callers size it by height and get the mark with no padding
+  around it. 99.75 : 112.5 is the ratio callers use.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="28dp"
-    android:height="18dp"
-    android:viewportWidth="730"
-    android:viewportHeight="484">
-  <path
-      android:fillColor="#FFFFFFFF"
-      android:fillType="evenOdd"
-      android:pathData="M365,27 A215,215 0 1,1 364.99,27 Z M365,112 A130,130 0 1,0 365.01,112 Z"/>
+    android:width="19.95dp"
+    android:height="22.5dp"
+    android:viewportWidth="99.75"
+    android:viewportHeight="112.5">
+  <group
+      android:translateX="-115"
+      android:translateY="-113.25">
+    <path android:fillColor="#FFE8375B" android:pathData="M115.75,150.11c1.72,3.35,7.29,5,11.49,3.83c9.3-2.58,7.95-17.84,15.32-20.12c9.07-2.8,15.88,18.81,31.61,21.07 c19.95,2.88,44.64-26.75,40.23-35.44c-1.9-3.74-9.69-4.55-15.32-2.87c-12.5,3.71-13.05,19.22-21.07,20.11 c-9.55,1.07-12.64-20.46-25.86-22.99C135.15,110.47,110.74,140.39,115.75,150.11z"/>
+    <group android:translateY="35.44">
+        <path android:fillColor="#FFE8375B" android:pathData="M115.75,150.11c1.72,3.35,7.29,5,11.49,3.83c9.3-2.58,7.95-17.84,15.32-20.12c9.07-2.8,15.88,18.81,31.61,21.07 c19.95,2.88,44.64-26.75,40.23-35.44c-1.9-3.74-9.69-4.55-15.32-2.87c-12.5,3.71-13.05,19.22-21.07,20.11 c-9.55,1.07-12.64-20.46-25.86-22.99C135.15,110.47,110.74,140.39,115.75,150.11z"/>
+    </group>
+    <group android:translateY="70.88">
+        <path android:fillColor="#FFE8375B" android:pathData="M115.75,150.11c1.72,3.35,7.29,5,11.49,3.83c9.3-2.58,7.95-17.84,15.32-20.12c9.07-2.8,15.88,18.81,31.61,21.07 c19.95,2.88,44.64-26.75,40.23-35.44c-1.9-3.74-9.69-4.55-15.32-2.87c-12.5,3.71-13.05,19.22-21.07,20.11 c-9.55,1.07-12.64-20.46-25.86-22.99C135.15,110.47,110.74,140.39,115.75,150.11z"/>
+    </group>
+  </group>
 </vector>

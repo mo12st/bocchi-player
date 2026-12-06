@@ -95,6 +95,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.bocchi.player.ui.theme.LocalArtShape
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.bocchi.player.data.model.ROW_ART_PX
@@ -161,6 +162,15 @@ val FLOATING_BAR_MAX_WIDTH = 440.dp
  * showing: enough to say the row scrolls without a card being half a card.
  */
 val SHELF_CARD_WIDTH = 150.dp
+
+/**
+ * The card width Home's shelves use. Narrower than [SHELF_CARD_WIDTH] on
+ * purpose: at 116dp three cards and two 12dp gaps come to 372dp, which fits the
+ * 379dp of content on a 411dp phone, so Home shows three cards across instead of
+ * two and a sliver. On a 360dp phone the same setting gives two and a wide
+ * sliver rather than a broken row.
+ */
+val HOME_CARD_WIDTH = 116.dp
 
 /**
  * A track's thumbnail box at [height]: square for a song, 16:9 at the same
@@ -557,8 +567,12 @@ private fun SongRowContent(
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .matchParentSize()
-                        .clip(RoundedCornerShape(8.dp))
-                        .thumbnailBorder(RoundedCornerShape(8.dp))
+                        // The cover shape setting reaches the list rows too, not
+                        // only Home's cards: a circle picked in Settings that
+                        // leaves every row square reads as a setting that does
+                        // nothing.
+                        .clip(LocalArtShape.current)
+                        .thumbnailBorder(LocalArtShape.current)
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 )
                 if (searchPlayingStyle && isCurrent && isPlaying) {

@@ -727,7 +727,7 @@ private fun SleepTimerHeader(title: String, subtitle: String, onBack: () -> Unit
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = 17.sp,
                     lineHeight = 21.sp,
-                    letterSpacing = (-0.3).sp,
+                    letterSpacing = 0.sp,
                     fontWeight = FontWeight.SemiBold,
                 ),
                 color = colors.label,

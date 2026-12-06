@@ -30,6 +30,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.Request
 import okhttp3.Response
 import java.io.IOException
@@ -169,6 +170,16 @@ object LyricsTranslation {
 
         val slots = flatten(lines)
         if (slots.isEmpty()) return Result.Unavailable
+        if (target.equals(MASRI_CODE, ignoreCase = true)) return translateMasri(trackId, lines, slots)
+        // With his own key the model answers in whatever language he picked, not
+        // only Egyptian: it reads the song and writes it as a song in that
+        // language, instead of Google translating it line by line. Without a key,
+        // or if the model fails, the free path below still answers — so this is
+        // an upgrade where it works, never a gate.
+        if (geminiKey()?.isNotBlank() == true) {
+            val byModel = translateMasri(trackId, lines, slots, target)
+            if (byModel is Result.Translated) return byModel
+        }
         val cacheKey = cacheKey(trackId, target, slots)
         val cached = memory.get(cacheKey) ?: readCache(cacheKey)?.also {
             memory.put(cacheKey, it)
@@ -243,6 +254,358 @@ object LyricsTranslation {
                 sourceLanguage = source,
                 fromCache = false,
             )
+        }
+    }
+
+    // ---- Egyptian Arabic, by a language model ---------------------------------
+    //
+    // Google's endpoint cannot map an idiom to an idiom, so this one asks a
+    // hosted model (Pollinations' anonymous text API: no key, no cost). It is an
+    // approximation and is labelled as one. Limits that shape the code: one
+    // reply per 45 s per IP, so requests queue behind [masriGate]; and the
+    // service sometimes answers a content-filter refusal, so a refusal gets one
+    // retry. A failure is reported as Unavailable/Network, never as a literal
+    // Google translation.
+    const val MASRI_CODE = "ar-EG"
+    private const val MASRI_ENDPOINT = "https://text.pollinations.ai/openai"
+    private const val MASRI_MODEL = "openai-fast"
+    private const val MASRI_CACHE_DIRECTORY = "lyrics_masri_v1"
+    private const val MASRI_MAX_CHARS = 12_000
+    private const val MASRI_MAX_FILES = 400
+    private const val MASRI_SPACING_MS = 46_000L
+    private val masriGate = Mutex()
+    private var masriLastRequestAt = 0L
+    private val masriClient by lazy {
+        Http.client.newBuilder()
+            .callTimeout(75, TimeUnit.SECONDS)
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(70, TimeUnit.SECONDS)
+            .build()
+    }
+
+    /** Where the Egyptian translations live: app storage, not the cache Android may empty. */
+    @Volatile
+    var persistentDir: File? = null
+
+    private fun mostlyArabic(slots: List<TextSlot>): Boolean {
+        var arabic = 0
+        var letters = 0
+        slots.forEach { slot ->
+            slot.text.forEach { c ->
+                if (c.isLetter()) {
+                    letters++
+                    if (c in '\u0600'..'\u06FF') arabic++
+                }
+            }
+        }
+        return letters > 0 && arabic * 2 >= letters
+    }
+
+    private suspend fun translateMasri(
+        trackId: String,
+        lines: List<LyricLine>,
+        slots: List<TextSlot>,
+        target: String = MASRI_CODE,
+    ): Result {
+        val egyptian = target.equals(MASRI_CODE, ignoreCase = true)
+        // An Arabic song asked for in Egyptian is already there; asked for in
+        // Spanish it is not, and the model has real work to do.
+        if (egyptian && mostlyArabic(slots)) return Result.SameLanguage("ar")
+        val variant = when {
+            !egyptian -> "model-$target-v1"
+            geminiKey()?.isNotBlank() == true -> "masri-gemini-v2"
+            else -> "masri-llm-v2"
+        }
+        val key = cacheKey(trackId, variant, slots)
+        readMasri(key)?.takeIf { it.size == slots.size }?.let { texts ->
+            return Result.Translated(rebuild(lines, slots, texts), "und", fromCache = true)
+        }
+        networkFailure = false
+        val chunks = ArrayList<List<TextSlot>>()
+        var current = ArrayList<TextSlot>()
+        var chars = 0
+        slots.forEach { slot ->
+            if (current.isNotEmpty() && chars + slot.text.length > MASRI_MAX_CHARS) {
+                chunks += current
+                current = ArrayList()
+                chars = 0
+            }
+            current += slot
+            chars += slot.text.length
+        }
+        if (current.isNotEmpty()) chunks += current
+        val out = ArrayList<String>()
+        for (chunk in chunks) {
+            val answer = askMasri(chunk.map { it.text }, target)
+            if (answer == null) return if (networkFailure) Result.Network else Result.Unavailable
+            out += answer
+        }
+        if (out.size != slots.size) return Result.Unavailable
+        val clean = out.map(::stripGloss)
+        writeMasri(key, clean)
+        return Result.Translated(rebuild(lines, slots, clean), "und", fromCache = false)
+    }
+
+    private val glossRegex = Regex("\\s*(\\[[^\\]]*]|\\([^)]*\\)|（[^）]*）)")
+
+    /** Drops any bracketed or parenthetical gloss the model added; keeps the line if nothing else is left. */
+    internal fun stripGloss(line: String): String =
+        line.replace(glossRegex, "").trim().ifBlank { line.trim() }
+
+    /** One request for these lines, retried once after a refusal or the rate limit. */
+    private suspend fun askMasri(texts: List<String>, target: String = MASRI_CODE): List<String>? {
+        // With the user's own key the model is Gemini; if it fails (bad key, quota),
+        // the free endpoint answers instead rather than the song staying untranslated.
+        askGemini(texts, target)?.let { return it }
+        // The free endpoint only speaks Egyptian; another language is the free
+        // path's own job, so it is not attempted here.
+        if (!target.equals(MASRI_CODE, ignoreCase = true)) return null
+        repeat(2) {
+            when (val reply = masriRequest(texts)) {
+                is MasriReply.Lines -> return reply.lines
+                MasriReply.Retry -> Unit
+                MasriReply.Failed -> return null
+            }
+        }
+        return null
+    }
+
+    private sealed interface MasriReply {
+        data class Lines(val lines: List<String>) : MasriReply
+        data object Retry : MasriReply
+        data object Failed : MasriReply
+    }
+
+    /**
+     * The user's own Gemini key, read when a request is made and never kept
+     * here. Null or blank means the free endpoint. Set by the app from its
+     * encrypted store; this module neither stores nor logs it.
+     */
+    @Volatile
+    var geminiKey: () -> String? = { null }
+
+    private const val GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent"
+
+    private fun modelPrompt(texts: List<String>, target: String = MASRI_CODE): String =
+        if (target.equals(MASRI_CODE, ignoreCase = true)) masriPrompt(texts) else songPrompt(texts, target)
+
+    /** What to call [tag] in a prompt: its English name and the tag itself. */
+    private fun languageLabel(tag: String): String {
+        val name = TRANSLATION_LANGUAGES.firstOrNull { it.code.equals(tag, ignoreCase = true) }?.fallbackName
+        return if (name.isNullOrBlank()) tag else "$name ($tag)"
+    }
+
+    /**
+     * The same instruction as [masriPrompt], written for any language: read the
+     * song, then sing it again in [target] rather than translating its words.
+     */
+    private fun songPrompt(texts: List<String>, target: String): String {
+        val n = texts.size
+        val label = languageLabel(target)
+        return buildString {
+            append("You are a gifted translator and lyricist. Below are ").append(n)
+            append(" numbered lines of ONE song (in any language, possibly mixed). ")
+            append("First read the whole song and feel it: the story, who is singing to whom, the mood and the emotion underneath. ")
+            append("Then rewrite each line as a moving, poetic line in ").append(label)
+            append(", the way a real song in that language would carry that feeling: ")
+            append("strong imagery, natural rhythm, short singable phrasing, rhyme or echo between lines where it comes naturally. ")
+            append("Write in the script that language is actually written in. ")
+            append("Convey the MEANING and the EMOTION, never the words one by one. Do not go through a word-for-word gloss; understand the original line, then say it. ")
+            append("Map metaphors and idioms to an image or expression in ").append(label)
+            append(" that hits the same feeling. A flat explanation or a literal gloss is wrong. ")
+            append("Names and set hook phrases may stay in Latin letters when a fan would sing them that way. ")
+            append("Line i of your answer must match line i of the song: exactly ").append(n)
+            append(" strings, never merge, split, skip or reorder. Reply with ONLY a JSON array of exactly ").append(n)
+            append(" strings, no other text. One clean poetic line per source line. NEVER add square brackets, parentheses, glosses, explanations or notes of any kind.\n\n")
+            texts.forEachIndexed { i, t -> append(i + 1).append(". ").append(t).append('\n') }
+        }
+    }
+
+    private fun masriPrompt(texts: List<String>): String {
+        val n = texts.size
+        return buildString {
+            append("You are a gifted Egyptian lyricist adapting a song for Egyptian listeners. Below are ").append(n)
+            append(" numbered lines of ONE song (Japanese, English or mixed). ")
+            append("First read the whole song and feel it: the story, who is singing to whom, the mood and the emotion underneath. ")
+            append("Then rewrite each line as a moving, poetic line in everyday Cairo colloquial Arabic (Arabic script), the way a real Egyptian song would carry that feeling: ")
+            append("strong imagery, natural rhythm, short singable phrasing, rhyme or echo between lines where it comes naturally. ")
+            append("Convey the MEANING and the EMOTION, never the words one by one. Do not go through romaji or a word-for-word English gloss; understand the original line, then say it. ")
+            append("Map metaphors and idioms to an Egyptian image or expression that hits the same feeling. A flat explanation or a literal gloss is wrong. ")
+            append("Names and set English hook phrases may stay in Latin letters when a fan would sing them that way. ")
+            append("Line i of your answer must match line i of the song: exactly ").append(n)
+            append(" strings, never merge, split, skip or reorder. Reply with ONLY a JSON array of exactly ").append(n)
+            append(" strings, no other text. One clean poetic line per source line. NEVER add square brackets, parentheses, glosses, explanations or notes of any kind.\n\n")
+            texts.forEachIndexed { i, t -> append(i + 1).append(". ").append(t).append('\n') }
+        }
+    }
+
+    private fun geminiBody(prompt: String): String = kotlinx.serialization.json.buildJsonObject {
+        put(
+            "contents",
+            kotlinx.serialization.json.buildJsonArray {
+                add(
+                    kotlinx.serialization.json.buildJsonObject {
+                        put(
+                            "parts",
+                            kotlinx.serialization.json.buildJsonArray {
+                                add(
+                                    kotlinx.serialization.json.buildJsonObject {
+                                        put("text", kotlinx.serialization.json.JsonPrimitive(prompt))
+                                    },
+                                )
+                            },
+                        )
+                    },
+                )
+            },
+        )
+        put(
+            "generationConfig",
+            kotlinx.serialization.json.buildJsonObject {
+                put("responseMimeType", kotlinx.serialization.json.JsonPrimitive("application/json"))
+            },
+        )
+    }.toString()
+
+    /** One call to Gemini with [key]: the reply text, or the exact error, never the key. */
+    private suspend fun geminiCall(key: String, prompt: String): Pair<String?, String> = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url(GEMINI_ENDPOINT)
+            .header("x-goog-api-key", key)
+            .post(okhttp3.RequestBody.create("application/json".toMediaTypeOrNull(), geminiBody(prompt)))
+            .build()
+        try {
+            masriClient.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                val root = runCatching { json.parseToJsonElement(text) as? kotlinx.serialization.json.JsonObject }.getOrNull()
+                if (!response.isSuccessful) {
+                    val message = (root?.get("error") as? kotlinx.serialization.json.JsonObject)
+                        ?.get("message")?.jsonPrimitive?.contentOrNull.orEmpty()
+                    return@use null to "HTTP ${response.code}: ${message.ifBlank { response.message }}".replace(key, "***")
+                }
+                val reply = root?.get("candidates")?.jsonArray?.firstOrNull()
+                    ?.let { it as? kotlinx.serialization.json.JsonObject }
+                    ?.get("content")?.let { it as? kotlinx.serialization.json.JsonObject }
+                    ?.get("parts")?.jsonArray?.firstOrNull()
+                    ?.let { it as? kotlinx.serialization.json.JsonObject }
+                    ?.get("text")?.jsonPrimitive?.contentOrNull
+                if (reply.isNullOrBlank()) null to "HTTP ${response.code}: the reply had no text" else reply to ""
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null to "${e.javaClass.simpleName}: ${(e.message ?: "").replace(key, "***")}"
+        }
+    }
+
+    /** The Settings "test key" action: one real translation call, "OK" or the exact error. */
+    suspend fun testGeminiKey(key: String): String {
+        val (reply, error) = geminiCall(key.trim(), masriPrompt(listOf("My heart is a house of cards")))
+        return if (reply != null) "OK" else error
+    }
+
+    private fun parseMasriArray(content: String, expected: Int): List<String>? {
+        val start = content.indexOf('[')
+        val end = content.lastIndexOf(']')
+        if (start < 0 || end <= start) return null
+        val parsed = runCatching {
+            json.parseToJsonElement(content.substring(start, end + 1)).jsonArray.map { it.jsonPrimitive.content.trim() }
+        }.getOrNull() ?: return null
+        return parsed.takeIf { it.size == expected && it.none(String::isBlank) }
+    }
+
+    private suspend fun askGemini(texts: List<String>, target: String = MASRI_CODE): List<String>? {
+        val key = geminiKey()?.trim().orEmpty()
+        if (key.isEmpty()) return null
+        repeat(2) {
+            val (reply, _) = geminiCall(key, modelPrompt(texts, target))
+            if (reply == null) return null
+            parseMasriArray(reply, texts.size)?.let { return it }
+        }
+        return null
+    }
+
+    private suspend fun masriRequest(texts: List<String>): MasriReply = masriGate.withLock {
+        // The queue: a second song waits here, rather than erroring, until the
+        // service's 45 s window has passed since the last request.
+        val wait = masriLastRequestAt + MASRI_SPACING_MS - System.currentTimeMillis()
+        if (wait > 0) kotlinx.coroutines.delay(wait)
+        masriLastRequestAt = System.currentTimeMillis()
+        val prompt = masriPrompt(texts)
+        val body = kotlinx.serialization.json.buildJsonObject {
+            put("model", kotlinx.serialization.json.JsonPrimitive(MASRI_MODEL))
+            put(
+                "messages",
+                kotlinx.serialization.json.buildJsonArray {
+                    add(
+                        kotlinx.serialization.json.buildJsonObject {
+                            put("role", kotlinx.serialization.json.JsonPrimitive("user"))
+                            put("content", kotlinx.serialization.json.JsonPrimitive(prompt))
+                        },
+                    )
+                },
+            )
+        }.toString()
+        val request = Request.Builder()
+            .url(MASRI_ENDPOINT)
+            .post(okhttp3.RequestBody.create("application/json".toMediaTypeOrNull(), body))
+            .build()
+        withContext(Dispatchers.IO) {
+            try {
+                masriClient.newCall(request).execute().use { response ->
+                    val text = response.body?.string().orEmpty()
+                    if (response.code == 402 || response.code == 429) return@use MasriReply.Retry
+                    if (!response.isSuccessful) return@use MasriReply.Failed
+                    val choice = json.parseToJsonElement(text)
+                        .let { it as? kotlinx.serialization.json.JsonObject }
+                        ?.get("choices")?.jsonArray?.firstOrNull()
+                        ?.let { it as? kotlinx.serialization.json.JsonObject }
+                        ?: return@use MasriReply.Failed
+                    if (choice["finish_reason"]?.jsonPrimitive?.contentOrNull == "content_filter") {
+                        return@use MasriReply.Retry
+                    }
+                    val content = (choice["message"] as? kotlinx.serialization.json.JsonObject)
+                        ?.get("content")?.jsonPrimitive?.contentOrNull.orEmpty()
+                    val start = content.indexOf('[')
+                    val end = content.lastIndexOf(']')
+                    if (start < 0 || end <= start) return@use MasriReply.Retry
+                    val parsed = runCatching {
+                        json.parseToJsonElement(content.substring(start, end + 1)).jsonArray
+                            .map { it.jsonPrimitive.content.trim() }
+                    }.getOrNull() ?: return@use MasriReply.Retry
+                    if (parsed.size != texts.size || parsed.any { it.isBlank() }) return@use MasriReply.Retry
+                    MasriReply.Lines(parsed)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IOException) {
+                networkFailure = true
+                MasriReply.Failed
+            } catch (e: Exception) {
+                MasriReply.Failed
+            }
+        }
+    }
+
+    private suspend fun readMasri(key: String): List<String>? = withContext(Dispatchers.IO) {
+        diskMutex.withLock {
+            val root = persistentDir ?: return@withLock null
+            val file = File(File(root, MASRI_CACHE_DIRECTORY), "$key.json")
+            if (!file.isFile) return@withLock null
+            runCatching { json.decodeFromString<List<String>>(file.readText()) }.getOrNull()
+        }
+    }
+
+    private suspend fun writeMasri(key: String, texts: List<String>) = withContext(Dispatchers.IO) {
+        diskMutex.withLock {
+            val root = persistentDir ?: return@withLock
+            val directory = File(root, MASRI_CACHE_DIRECTORY)
+            if (!directory.exists() && !directory.mkdirs()) return@withLock
+            runCatching {
+                File(directory, "$key.json").writeText(json.encodeToString(texts))
+                directory.listFiles()?.sortedByDescending(File::lastModified)
+                    ?.drop(MASRI_MAX_FILES)?.forEach(File::delete)
+            }
         }
     }
 

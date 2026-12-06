@@ -377,7 +377,7 @@ fun IosMenuRow(
                 style = MaterialTheme.typography.bodyLarge.copy(
                     fontSize = 17.sp,
                     lineHeight = 21.sp,
-                    letterSpacing = (-0.3).sp,
+                    letterSpacing = 0.sp,
                 ),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

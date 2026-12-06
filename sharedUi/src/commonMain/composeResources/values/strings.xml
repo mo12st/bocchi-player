@@ -296,6 +296,7 @@
     <string name="home_source_local">Local</string>
     <string name="home_source_spotify">Spotify</string>
     <string name="home_source_youtube">YouTube Music</string>
+    <string name="home_source_mixed">Mixed</string>
     <string name="eight_d_chip">8D</string>
     <string name="eight_d_title">8D audio</string>
     <string name="eight_d_subtitle">The sound moves around your head. Best on headphones.</string>
@@ -309,4 +310,25 @@
     <string name="lyrics_translation_offline">Translation needs a connection. It will work as soon as you are back online.</string>
     <string name="sound_chip">Sound</string>
     <string name="home_continue_title">Continue listening</string>
+    <string name="top_result">Top result</string>
+    <string name="search_spotify_hint">Search Spotify</string>
+    <string name="search_spotify_empty">Type a name to search Spotify.</string>
+    <string name="search_spotify_no_results">Nothing on Spotify for \"%1$s\".</string>
+    <string name="shelf_made_for_you">Made for you</string>
+    <string name="shelf_your_top_mixes">Your top mixes</string>
+    <string name="shelf_jump_back_in">Jump back in</string>
+    <string name="shelf_uniquely_yours">Uniquely yours</string>
+    <string name="shelf_best_of_artists">Best of artists</string>
+    <string name="shelf_popular_new_releases">Popular new releases</string>
+    <string name="shelf_your_favorite_artists">Your favorite artists</string>
+    <string name="shelf_recent_rotation">Recent rotation</string>
+    <string name="shelf_your_playlists">Your playlists</string>
+    <string name="shelf_recommended_for_today">Recommended for today</string>
+    <string name="eight_d_arc">Arc</string>
+    <string name="eight_d_figure_eight">Figure eight</string>
+    <string name="eight_d_drift">Drift</string>
+    <string name="search_spotify_songs">Songs</string>
+    <string name="search_spotify_artists">Artists</string>
+    <string name="search_spotify_albums">Albums</string>
+    <string name="search_spotify_playlists">Playlists</string>
 </resources>

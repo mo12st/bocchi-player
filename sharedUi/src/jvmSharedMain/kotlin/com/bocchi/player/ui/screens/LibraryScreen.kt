@@ -118,6 +118,18 @@ fun LibraryScreen(
     deviceItems: List<ShelfItem>,
     /** The big "Library" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
+    /**
+     * Shelves from the other sources, which only Mixed mode has: the device's
+     * own albums and artists, and the Spotify account's playlists. They are
+     * drawn above the account's own shelves, because in that mode this page is
+     * the one place every source the mode mixes is meant to be visible at once
+     * — not a YouTube Music library with the rest bolted underneath.
+     */
+    extraShelves: List<HomeShelf> = emptyList(),
+    onExtraItemClick: (ShelfItem) -> Unit = {},
+    onExtraItemLongPress: (ShelfItem) -> Unit = {},
+    /** A Mixed shelf's "Show all", which opens the same grid page an account shelf does. */
+    onExtraShowAll: ((HomeShelf) -> Unit)? = null,
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val onDevice = stringResource(Res.string.on_device)
@@ -154,6 +166,16 @@ fun LibraryScreen(
                         onItemClick = onShelfItemClick,
                         onItemLongPress = onShelfItemLongPress,
                         onShowAll = { onShowAll(onDeviceShelf) },
+                    )
+                }
+            }
+            extraShelves.forEach { shelf ->
+                item(key = "extra:${shelf.title}") {
+                    LibraryGridShelf(
+                        shelf = shelf,
+                        onItemClick = onExtraItemClick,
+                        onItemLongPress = onExtraItemLongPress,
+                        onShowAll = onExtraShowAll?.let { show -> { show(shelf) } },
                     )
                 }
             }
@@ -361,11 +383,12 @@ private const val LIBRARY_ROW_MAX_ITEMS = 5
  * cap — see [PlaylistShelf].
  */
 @Composable
-internal fun LibraryGridShelf(
+fun LibraryGridShelf(
     shelf: HomeShelf,
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: (ShelfItem) -> Unit,
-    onShowAll: () -> Unit,
+    /** Null on a shelf that has nowhere to send "Show all" — a Mixed shelf with no page of its own. */
+    onShowAll: (() -> Unit)?,
     leadingCard: (@Composable () -> Unit)? = null,
     trailingCard: (@Composable () -> Unit)? = null,
     pinnedPlaylists: List<String> = emptyList(),
@@ -377,7 +400,7 @@ internal fun LibraryGridShelf(
         SectionHeader(
             title = shelf.title,
             subtitle = shelf.subtitle,
-            onShowAll = onShowAll.takeIf { shelf.items.size + extraCount > LIBRARY_ROW_MAX_ITEMS },
+            onShowAll = onShowAll?.takeIf { shelf.items.size + extraCount > LIBRARY_ROW_MAX_ITEMS },
         )
         ShelfRow(
             contentPadding = PaddingValues(horizontal = PAGE_GUTTER),

@@ -72,6 +72,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Person
@@ -143,6 +144,7 @@ import com.bocchi.player.data.TrackLog
 import com.bocchi.player.data.innertube.InnertubeParser
 import com.bocchi.player.data.model.BrowseType
 import com.bocchi.player.data.model.HOME_SOURCE_LOCAL
+import com.bocchi.player.data.model.HOME_SOURCE_MIXED
 import com.bocchi.player.data.model.HOME_SOURCE_SPOTIFY
 import com.bocchi.player.data.model.HOME_SOURCE_YOUTUBE
 import com.bocchi.player.data.model.HomeShelf
@@ -164,6 +166,15 @@ import kotlinx.coroutines.withContext
 import com.bocchi.player.data.model.durationMillis
 import com.bocchi.player.data.scrobbling.LastFM
 import com.bocchi.player.data.settings.AppSettings
+import com.bocchi.player.data.settings.ArtShape
+import com.bocchi.player.data.settings.ProgressStyle
+import com.bocchi.player.data.settings.StartScreen
+import com.bocchi.player.data.settings.AppTextScale
+import com.bocchi.player.data.settings.AppTheme
+import com.bocchi.player.data.settings.LookCorners
+import com.bocchi.player.data.settings.LookLabels
+import com.bocchi.player.data.settings.LookTypeScale
+import com.bocchi.player.data.settings.MiniPlayerTap
 import com.bocchi.player.data.settings.BitPerfectMode
 import com.bocchi.player.ui.AddonBlockedAlert
 import com.bocchi.player.data.settings.LibrarySort
@@ -198,12 +209,15 @@ import com.bocchi.player.ui.screens.CACHE_FOLDER_BROWSE_ID
 import com.bocchi.player.ui.screens.ListenTogetherScreen
 import com.bocchi.player.ui.screens.PartyServerEditor
 import com.bocchi.player.ui.screens.SignatureApiEditor
+import com.bocchi.player.ui.screens.SettingsCategory
 import com.bocchi.player.ui.screens.SettingsScreen
 import com.bocchi.player.ui.screens.SourceEditorAlert
 import com.bocchi.player.ui.screens.SourcesScreen
 import com.bocchi.player.data.sources.TrackMatcher
 import com.bocchi.player.ui.screens.SpotifyCanvasAuthScreen
 import com.bocchi.player.ui.screens.SpotifyLibraryScreen
+import com.bocchi.player.ui.rememberDeviceShelves
+import com.bocchi.player.ui.rememberMixedShelves
 import com.bocchi.player.data.spotify.SPOTIFY_PAGE_PREFIX
 import com.bocchi.player.playback.AudioCache
 import com.bocchi.player.playback.LinkRequest
@@ -358,6 +372,7 @@ import com.bocchi.player.ui.screens.ExploreScreen
 import com.bocchi.player.ui.screens.LocalFolder
 import com.bocchi.player.ui.screens.LocalFolderState
 import com.bocchi.player.ui.screens.LocalFolderTab
+import com.bocchi.player.ui.screens.LocalLibraryScreen
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -367,10 +382,13 @@ import com.bocchi.player.data.OfflinePlaylists
 import com.bocchi.player.data.toGroup
 import com.bocchi.player.data.settings.LibraryViewType
 import com.bocchi.player.data.settings.LocalMusicSort
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import com.bocchi.player.ui.screens.HomeScreen
 import com.bocchi.player.ui.screens.MixesScreen
 import com.bocchi.player.ui.screens.LibraryGridPage
 import com.bocchi.player.ui.screens.LibraryScreen
+import com.bocchi.player.ui.screens.LibraryLink
 import com.bocchi.player.ui.screens.MoodGenrePlaylistsScreen
 import com.bocchi.player.ui.screens.SearchScreen
 import com.bocchi.player.data.settings.SongSort
@@ -429,7 +447,68 @@ internal fun inPageOrder(shown: List<String>, page: List<String>): Boolean {
 }
 
 
+/**
+ * The settings page a launch intent asked for, if any.
+ *
+ * The composition is not the activity's own scope, so the intent cannot be read
+ * from inside it; the activity reads it here on the way in, and the composition
+ * picks it up. Only the screenshot and audit runs set it, and only the two pages
+ * they photograph are recognised.
+ */
+internal object AuditLaunchScreen {
+    @Volatile
+    var requested: String? = null
+}
+
 class MainActivity : AppCompatActivity() {
+    /**
+     * Applies the look a screenshot run asked for, from the launch intent. It
+     * exists so `ci/shots.sh` can set a look and shoot it, and so a theme can be
+     * photographed without a script tapping through Settings.
+     */
+    private fun consumeLookExtras(intent: android.content.Intent?) {
+        intent ?: return
+        // Read here, where the intent is, and picked up by the composition below:
+        // the page the audit asked for, if any.
+        AuditLaunchScreen.requested = intent.getStringExtra("bocchi_screen")
+        intent.getStringExtra("bocchi_look")?.let { name ->
+            runCatching { AppTheme.valueOf(name) }.getOrNull()?.let(AppSettings::setAppTheme)
+        }
+        intent.getStringExtra("bocchi_corners")?.let { name ->
+            runCatching { LookCorners.valueOf(name) }.getOrNull()?.let(AppSettings::setLookCorners)
+        }
+        intent.getStringExtra("bocchi_labels")?.let { name ->
+            runCatching { LookLabels.valueOf(name) }.getOrNull()?.let(AppSettings::setLookLabels)
+        }
+        intent.getStringExtra("bocchi_heading")?.let { name ->
+            runCatching { LookTypeScale.valueOf(name) }.getOrNull()?.let(AppSettings::setLookTypeScale)
+        }
+        intent.getStringExtra("bocchi_text")?.let { name ->
+            runCatching { AppTextScale.valueOf(name) }.getOrNull()?.let(AppSettings::setTextScale)
+        }
+        intent.getStringExtra("bocchi_contrast")?.let { name ->
+            AppSettings.setHighContrast(name == "ON")
+        }
+        // The customisation audit drives the rows that have no look equivalent:
+        // each one sets the same flow its Settings row sets, so a shot after
+        // this launch is a shot with that control where the row would put it.
+        intent.getStringExtra("bocchi_art")?.let { name ->
+            runCatching { ArtShape.valueOf(name) }.getOrNull()?.let(AppSettings::setArtShape)
+        }
+        intent.getStringExtra("bocchi_progress")?.let { name ->
+            runCatching { ProgressStyle.valueOf(name) }.getOrNull()?.let(AppSettings::setProgressStyle)
+        }
+        intent.getStringExtra("bocchi_tabs")?.let { name ->
+            AppSettings.setTabLabels(name != "OFF")
+        }
+        intent.getStringExtra("bocchi_start")?.let { name ->
+            runCatching { StartScreen.valueOf(name) }.getOrNull()?.let(AppSettings::setStartScreen)
+        }
+        intent.getStringExtra("bocchi_mini_tap")?.let { name ->
+            runCatching { MiniPlayerTap.valueOf(name) }.getOrNull()?.let(AppSettings::setMiniPlayerTap)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -439,9 +518,25 @@ class MainActivity : AppCompatActivity() {
         JamInviteLink.consume(intent)
         // Likewise for a link tapped or shared from another app — see [MusicLink].
         MusicLink.consume(intent)
+        // The screenshot run photographs the same screen in each look, and it
+        // installs the release build, so these extras cannot be debug-only. They
+        // only set appearance preferences, and only when the launch intent names
+        // them, so a normal launch reads nothing and changes nothing.
+        consumeLookExtras(intent)
         setContent {
             val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
             val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
+            val colorTheme by AppSettings.colorTheme.collectAsStateWithLifecycle()
+            val appTheme by AppSettings.appTheme.collectAsStateWithLifecycle()
+            val lookCorners by AppSettings.lookCorners.collectAsStateWithLifecycle()
+            val lookLabels by AppSettings.lookLabels.collectAsStateWithLifecycle()
+            val lookTypeScale by AppSettings.lookTypeScale.collectAsStateWithLifecycle()
+            val textScale by AppSettings.textScale.collectAsStateWithLifecycle()
+            val highContrast by AppSettings.highContrast.collectAsStateWithLifecycle()
+            val artShape by AppSettings.artShape.collectAsStateWithLifecycle()
+            val progressStyle by AppSettings.progressStyle.collectAsStateWithLifecycle()
+            val tabLabels by AppSettings.tabLabels.collectAsStateWithLifecycle()
+            val customHue by AppSettings.customHue.collectAsStateWithLifecycle()
             val highPerformance by AppSettings.highPerformanceMode.collectAsStateWithLifecycle()
             val liquidGlassEnabled by AppSettings.liquidGlass.collectAsStateWithLifecycle()
             val iosOverscrollFactory = rememberIosOverscrollFactory()
@@ -455,7 +550,21 @@ class MainActivity : AppCompatActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            BocchiTheme(darkTheme = darkTheme, font = appFont) {
+            BocchiTheme(
+                darkTheme = darkTheme,
+                font = appFont,
+                colorTheme = colorTheme,
+                customHue = customHue,
+                appTheme = appTheme,
+                lookCorners = lookCorners,
+                lookLabels = lookLabels,
+                lookTypeScale = lookTypeScale,
+                textScale = textScale,
+                highContrast = highContrast,
+                artShape = artShape,
+                progressStyle = progressStyle,
+                tabLabels = tabLabels,
+            ) {
                 // The glass surfaces sample this layer, and a layer records only
                 // what is drawn into it — which, for Bocchi, is a page that
                 // paints no background of its own. Everywhere a page is not
@@ -586,7 +695,13 @@ private fun BocchiApp(
     // rather than inside the bar because the page's scroll is what drives it,
     // and the page is a sibling of the bar rather than a child.
     val navBarScroll = rememberFloatingTabBarScrollConnection()
-    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    // What a tap on the mini player does, read live so a change lands on the
+    // next tap rather than on the next launch.
+    val miniPlayerTap by AppSettings.miniPlayerTap.collectAsStateWithLifecycle()
+    // Where a cold open lands. A start screen is a stored preference read once
+    // here rather than observed: the tab he is on afterwards is his, and a
+    // setting change must not yank him off it.
+    var selectedTab by rememberSaveable { mutableIntStateOf(AppSettings.startScreen.value.tabIndex) }
     // Explore loads the first time it's shown, not at launch beside Home.
     LaunchedEffect(selectedTab) {
         if (selectedTab == TAB_EXPLORE) viewModel.onExploreShown()
@@ -855,6 +970,16 @@ private fun BocchiApp(
     // [AppNavigator]. Whatever was opened last is what is on screen, and back
     // (the gesture or the bar's button alike) undoes exactly that.
     val navigator = viewModel.navigator
+    // The audit photographs the settings pages, which sit behind a tap. The
+    // launch intent names the page; nothing else reads it, and a normal launch
+    // names nothing.
+    val auditScreen = remember { AuditLaunchScreen.requested }
+    LaunchedEffect(auditScreen) {
+        when (auditScreen) {
+            "settings" -> viewModel.navigator.push(AppRoute.Settings)
+            "appearance" -> viewModel.navigator.push(AppRoute.SettingsSection(SettingsCategory.APPEARANCE))
+        }
+    }
     val detailStack by viewModel.detailStack.collectAsStateWithLifecycle()
     val topEntry = navigator.visibleEntry(detailStack.size)
     // An artist's open shelf is drawn by the artist page itself, so it is not a
@@ -934,6 +1059,7 @@ private fun BocchiApp(
     val filter by viewModel.filter.collectAsStateWithLifecycle()
     val searchSource by viewModel.searchSource.collectAsStateWithLifecycle()
     val libraryResults by viewModel.libraryResults.collectAsStateWithLifecycle()
+    val spotifySearchHits by viewModel.spotifyHits.collectAsStateWithLifecycle()
     val addonResults by viewModel.addonResults.collectAsStateWithLifecycle()
     // Collected rather than read once, so addon rows in search re-dim the
     // moment the quality setting, the connection or the watch's cap moves.
@@ -945,6 +1071,7 @@ private fun BocchiApp(
     )
     val signedIn by viewModel.signedIn.collectAsStateWithLifecycle()
     val homeSource by viewModel.homeSource.collectAsStateWithLifecycle()
+
     val incomingJamInvite by JamInviteLink.pending.collectAsStateWithLifecycle()
     var activeJamInviteCode by rememberSaveable { mutableStateOf<String?>(null) }
     var activeJamInviteServer by rememberSaveable { mutableStateOf<String?>(null) }
@@ -1012,7 +1139,15 @@ private fun BocchiApp(
     // surface that draws a heart — the player and the track menu alike.
     val offlineLiked by OfflinePlaylists.liked.collectAsStateWithLifecycle()
     val offlinePlaylists by OfflinePlaylists.playlists.collectAsStateWithLifecycle()
-    val offlinePlaylistGroups = remember(offlinePlaylists) { offlinePlaylists.map { it.toGroup() } }
+    val offlinePlaylistGroups = remember(offlinePlaylists, context.resources.configuration) {
+        offlinePlaylists.map { pl ->
+            pl.toGroup().copy(
+                subtitle = context.resources.getQuantityString(
+                    R.plurals.song_count_plural, pl.songs.size, pl.songs.size,
+                ),
+            )
+        }
+    }
     val likeStatusOf: (Song) -> LikeStatus = { song ->
         val uri = song.localUri
         when {
@@ -1388,7 +1523,6 @@ private fun BocchiApp(
             BottomTab(exploreLabel, BocchiIcons.TabExplore),
             BottomTab(radioLabel, BocchiIcons.TabRadio),
             BottomTab(libraryLabel, BocchiIcons.TabLibrary),
-            BottomTab(searchLabel, BocchiIcons.TabSearch),
         )
     }
 
@@ -2273,10 +2407,29 @@ private fun BocchiApp(
     } else {
         Manifest.permission.READ_EXTERNAL_STORAGE
     }
+    // Whether audio may be read, re-checked every time the app comes back to the
+    // front (the settings page is where a permanent denial gets fixed), and a
+    // rescan as soon as it flips to granted.
+    var mediaGranted by remember { mutableStateOf(LocalMediaRepository.hasStoragePermission(context)) }
+    var mediaAsked by rememberSaveable { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+        val now = LocalMediaRepository.hasStoragePermission(context)
+        if (now && !mediaGranted) {
+            viewModel.reloadLocalDetail("local:all")
+            viewModel.reloadLocalDetail("local:downloads")
+            viewModel.loadLibrarySongs()
+        }
+        mediaGranted = now
+    }
+    val mediaPermanentlyDenied = !mediaGranted && com.bocchi.player.ui.components.isPermanentlyDenied(
+        context as? android.app.Activity,
+        mediaPermission,
+        mediaAsked,
+    )
     // The Search tab's Library source reads the Local Music folder, so it asks
     // for the same permission opening that folder does.
     val onSearchSourceChange: (SearchSource) -> Unit = { source ->
-        if (source == SearchSource.LIBRARY && !LocalMediaRepository.hasStoragePermission(context)) {
+        if (source == SearchSource.DEVICE && !LocalMediaRepository.hasStoragePermission(context)) {
             mediaPermissionLauncher.launch(mediaPermission)
         }
         viewModel.setSearchSource(source)
@@ -2514,7 +2667,11 @@ private fun BocchiApp(
     // See [topBarContentPadding].
     val listPadding = PaddingValues(
         top = topBarContentPadding(),
-        bottom = if (player.song != null) 210.dp else 140.dp,
+        // Nav bar, mini player, the gesture inset and a margin: at the end of
+        // the scroll the last row has to sit clear of all of them, at any
+        // system font size, which makes the glass taller.
+        bottom = (if (player.song != null) 224.dp else 152.dp) +
+            androidx.compose.foundation.layout.WindowInsets.Companion.navigationBars.asPaddingValues().calculateBottomPadding(),
     )
 
     // What colour the page currently under the bars is. The fades either end
@@ -2606,6 +2763,13 @@ private fun BocchiApp(
     // The player's whole parameter list, kept apart from the sheet that
     // mounts it so the sheet's own setup reads on its own.
     val nowPlaying: @Composable (Song) -> Unit = { song ->
+        // The screen stays on while the player is open, if he asked for it.
+        val keepAwake by AppSettings.keepPlayerAwake.collectAsStateWithLifecycle()
+        val awakeView = LocalView.current
+        DisposableEffect(keepAwake) {
+            awakeView.keepScreenOn = keepAwake
+            onDispose { awakeView.keepScreenOn = false }
+        }
         val effectiveSong = optimisticVersionSong?.takeIf {
             it.videoId == convertedAudioId || it.videoId == convertedVideoId || it.videoId == keepVideoId ||
             it.videoId == YtMusicRepository.cachedAudioVersion(song.videoId)?.videoId ||
@@ -2976,6 +3140,7 @@ private fun BocchiApp(
         BackHandler(enabled = replayDrawable && replayStory != null && !showReplayShare) { replayStory = null }
         BackHandler(enabled = replayDrawable && showReplayShare) { showReplayShare = false }
         BackHandler(enabled = showUpdateDialog) { showUpdateDialog = false }
+        BackHandler(enabled = selectedTab == TAB_SEARCH && route == null && detail == null) { selectedTab = TAB_EXPLORE }
         BackHandler(enabled = showListenBrainzLogin) { showListenBrainzLogin = false }
         BackHandler(enabled = showLastfmLogin) { showLastfmLogin = false }
         BackHandler(enabled = discordDialog != null) { discordDialog = null }
@@ -3608,14 +3773,14 @@ private fun BocchiApp(
                                 onLoadMore = viewModel::loadMoreHome,
                                 loadingMore = homeLoadingMore,
                                 recentlyPlayedLoading = homeRecentlyPlayedLoading && !hideRecents,
-                                // Local is his own files, not a feed: Top Picks
-                                // and the mood cards belong to the services.
-                                topPicks = if (homeSource == HOME_SOURCE_LOCAL) null else topPicks,
+                                // Top Picks and the mood cards are YouTube Music's: they show on
+                                // its Home and in Mixed, never on Local or Spotify.
+                                topPicks = if (homeSource == HOME_SOURCE_YOUTUBE || homeSource == HOME_SOURCE_MIXED) topPicks else null,
                                 topPicksLoading = topPicksLoading,
                                 listenerName = account?.name,
                                 // Neither shelf is drawn without its callback.
                                 onTopPickClick = openTopPick.takeUnless { hideTopPicks },
-                                onMoodClick = playMood.takeUnless { hideHomeMoods },
+                                onMoodClick = playMood.takeUnless { hideHomeMoods || (homeSource != HOME_SOURCE_YOUTUBE && homeSource != HOME_SOURCE_MIXED) },
                                 onMoodsShowAll = { navigator.push(AppRoute.Moods) },
                                 // Nothing on Home is seen while the greeting covers it.
                                 artworkMotion = artworkMotion,
@@ -3667,16 +3832,61 @@ private fun BocchiApp(
                                     onRetry = { viewModel.openMoodGenre(category) },
                                     contentPadding = listPadding,
                                 )
-                            } ?: ExploreScreen(
-                                state = exploreState,
-                                listState = exploreListState,
-                                onCategoryClick = viewModel::openMoodGenre,
-                                onRetry = viewModel::loadExplore,
-                                refreshing = MainViewModel.Feed.EXPLORE in refreshing,
-                                onRefresh = { viewModel.refresh(MainViewModel.Feed.EXPLORE) },
-                                pullState = explorePull,
-                                contentPadding = listPadding,
-                            )
+                            } ?: Column(Modifier.fillMaxSize()) {
+                                // Search lives inside Explore: this bar opens it, with the
+                                // keyboard up. Back from there returns here.
+                                androidx.compose.material3.Surface(
+                                    onClick = {
+                                        navigator.clear()
+                                        viewModel.closeMoodGenre()
+                                        selectedTab = TAB_SEARCH
+                                        viewModel.onQueryChange("")
+                                        searchFocusRequested = true
+                                    },
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(28.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(
+                                            start = 20.dp,
+                                            end = 20.dp,
+                                            top = listPadding.calculateTopPadding(),
+                                            bottom = 8.dp,
+                                        ),
+                                ) {
+                                    Row(
+                                        Modifier.padding(horizontal = 18.dp, vertical = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            BocchiIcons.TabSearch,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                        Spacer(Modifier.width(12.dp))
+                                        Text(
+                                            stringResource(R.string.search),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                Box(Modifier.weight(1f)) {
+                                    ExploreScreen(
+                                        state = exploreState,
+                                        listState = exploreListState,
+                                        onCategoryClick = viewModel::openMoodGenre,
+                                        onRetry = viewModel::loadExplore,
+                                        refreshing = MainViewModel.Feed.EXPLORE in refreshing,
+                                        onRefresh = { viewModel.refresh(MainViewModel.Feed.EXPLORE) },
+                                        pullState = explorePull,
+                                        contentPadding = PaddingValues(
+                                            bottom = listPadding.calculateBottomPadding(),
+                                        ),
+                                    )
+                                }
+                            }
                             TAB_SEARCH -> SearchScreen(
                                 query = query,
                                 onQueryChange = viewModel::onQueryChange,
@@ -3815,15 +4025,53 @@ private fun BocchiApp(
                                     SegmentedControl(
                                         options = listOf(
                                             stringResource(R.string.search_source_youtube),
-                                            stringResource(R.string.library),
+                                            stringResource(R.string.search_source_device),
+                                            stringResource(R.string.search_source_spotify),
                                             stringResource(R.string.search_source_addons),
                                         ),
                                         selectedIndex = searchSource.ordinal,
                                         onSelect = { index -> onSearchSourceChange(SearchSource.entries[index]) },
                                     )
                                 },
-                                searchingLibrary = searchSource == SearchSource.LIBRARY,
+                                searchingLibrary = searchSource == SearchSource.DEVICE,
                                 libraryResults = libraryResults,
+                                searchingSpotify = searchSource == SearchSource.SPOTIFY,
+                                spotifyResults = spotifySearchHits,
+                                onSpotifyPlaylistClick = { playlist ->
+                                    viewModel.openDetail(
+                                        browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+                                        title = playlist.name,
+                                        subtitle = playlist.owner.orEmpty(),
+                                        thumbnailUrl = playlist.imageUrl,
+                                    )
+                                },
+                                onSpotifyTrackClick = { track ->
+                                    viewModel.playSpotifyTrack(track) { song ->
+                                        if (song == null) {
+                                            Toast.makeText(context, R.string.spotify_no_match, Toast.LENGTH_SHORT).show()
+                                        } else {
+                                            playFrom(
+                                                listOf(song),
+                                                0,
+                                                QueueSource(
+                                                    context.getString(R.string.search_source_spotify),
+                                                    PlaybackSourceType.BROWSE,
+                                                    "spotify:search",
+                                                ),
+                                            )
+                                        }
+                                    }
+                                },
+                                onSpotifyArtistClick = { artist ->
+                                    viewModel.openMatchedSpotifyBrowse(artist.name, null, true, artist.imageUrl) {
+                                        Toast.makeText(context, R.string.spotify_no_match, Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                onSpotifyAlbumClick = { album ->
+                                    viewModel.openMatchedSpotifyBrowse(album.name, album.artist, false, album.imageUrl) {
+                                        Toast.makeText(context, R.string.spotify_no_match, Toast.LENGTH_SHORT).show()
+                                    }
+                                },
                                 searchingAddons = searchSource == SearchSource.ADDONS,
                                 addonResults = addonResults,
                                 isBlocked = { song ->
@@ -3889,33 +4137,129 @@ private fun BocchiApp(
                             // Local picked, the Library tab is the device's own
                             // songs, artists and albums — sortable, and nothing
                             // here asks anyone to sign in.
-                            else -> if (homeSource == HOME_SOURCE_LOCAL) {
-                                val localSort by AppSettings.localMusicSort.collectAsStateWithLifecycle()
-                                val localViewType by AppSettings.localMusicViewType.collectAsStateWithLifecycle()
-                                LocalFolder(
-                                    state = localFolderStates.getOrPut("library:local") { LocalFolderState() },
-                                    sort = localSort,
-                                    viewType = localViewType,
-                                    onOpenGroup = viewModel::openLocalGroup,
-                                    onGroupLongPress = { group ->
-                                        openBrowseMenu(
-                                            BrowseTarget(
-                                                browseId = group.browseId,
-                                                title = group.title,
-                                                subtitle = group.subtitle,
-                                                thumbnailUrl = group.thumbnailUrl,
-                                                type = group.type,
-                                                songs = group.songs,
-                                                downloadId = group.downloadId,
+                            else -> if (homeSource == HOME_SOURCE_LOCAL || homeSource == HOME_SOURCE_MIXED) {
+                                // The phone's own files, read once for both modes
+                                // that show them: Local lists every song, Mixed
+                                // folds the same tags into its own page.
+                                var localSongs by remember { mutableStateOf<List<Song>>(emptyList()) }
+                                LaunchedEffect(mediaGranted) {
+                                    if (mediaGranted) {
+                                        localSongs = runCatching {
+                                            LocalMediaRepository.getLocalMusicEnriched(context)
+                                        }.getOrDefault(emptyList())
+                                    }
+                                }
+                                if (homeSource == HOME_SOURCE_MIXED) {
+                                    // Mixed is the one mode that merges, so this is
+                                    // the one Library page that holds all of them:
+                                    // the device's albums and artists, the Spotify
+                                    // account's playlists, and the account's own
+                                    // shelves underneath.
+                                    val mixedShelves = rememberMixedShelves(localSongs)
+                                    LibraryScreen(
+                                        signedIn = signedIn,
+                                        state = libraryState,
+                                        listState = libraryListState,
+                                        onShelfItemClick = onLibraryItemClick,
+                                        onShelfItemLongPress = onBrowseLongPress,
+                                        onNewPlaylist = { creatingPlaylist = true },
+                                        onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
+                                        onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
+                                        replay = {
+                                            LibraryReplayEntry(
+                                                cards = replayCards,
+                                                loading = replay.loading,
+                                                holder = account?.name.orEmpty(),
+                                                memberSince = replay.memberSince,
+                                                onOpenReplay = { page ->
+                                                    replayLandingPage = page
+                                                    navigator.push(AppRoute.Replay)
+                                                },
+                                            )
+                                        },
+                                        onSignIn = { webSession = WebSessionMode.SIGN_IN },
+                                        onRetry = viewModel::loadLibrary,
+                                        refreshing = MainViewModel.Feed.LIBRARY in refreshing,
+                                        onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
+                                        pullState = libraryPull,
+                                        contentPadding = listPadding,
+                                        // The song list itself is a list, not a
+                                        // shelf, so it keeps the folder row the
+                                        // account library uses for the same job:
+                                        // one tap to every track on the device.
+                                        links = listOf(
+                                            LibraryLink(
+                                                item = ShelfItem(
+                                                    title = context.getString(R.string.local_music),
+                                                    subtitle = context.getString(R.string.audio_files_on_device),
+                                                    thumbnailUrl = null,
+                                                    videoId = null,
+                                                    browseId = "local:all",
+                                                ),
+                                                icon = Icons.Rounded.Folder,
                                             ),
+                                        ),
+                                        deviceItems = emptyList(),
+                                        extraShelves = mixedShelves,
+                                        onExtraItemClick = onLibraryItemClick,
+                                        onExtraItemLongPress = onBrowseLongPress,
+                                        onExtraShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
+                                    )
+                                } else {
+                                    val localSort by AppSettings.localMusicSort.collectAsStateWithLifecycle()
+                                    LocalLibraryScreen(
+                                        songs = localSongs,
+                                        sort = localSort,
+                                        onSortChange = AppSettings::setLocalMusicSort,
+                                        listState = rememberLazyListState(),
+                                        currentSong = player.song,
+                                        isPlaying = player.isPlaying,
+                                        onSongClick = { list, index ->
+                                            playFrom(
+                                                list,
+                                                index,
+                                                QueueSource(
+                                                    context.getString(R.string.local_music),
+                                                    PlaybackSourceType.BROWSE,
+                                                    "local:all",
+                                                ),
+                                            )
+                                        },
+                                        onSongLongPress = { openSongMenu(it) },
+                                        onOpenFolders = {
+                                            onLibraryItemClick(
+                                                ShelfItem(
+                                                    title = context.getString(R.string.local_music),
+                                                    subtitle = context.getString(R.string.audio_files_on_device),
+                                                    thumbnailUrl = null,
+                                                    videoId = null,
+                                                    browseId = "local:all",
+                                                ),
+                                            )
+                                        },
+                                        contentPadding = listPadding,
+                                        extraShelves = rememberDeviceShelves(localSongs),
+                                        onShelfItemClick = onLibraryItemClick,
+                                        onShelfItemLongPress = onBrowseLongPress,
+                                    )
+                                }
+                            } else if (homeSource == HOME_SOURCE_SPOTIFY) {
+                                // Spotify's own library: Liked Songs and the
+                                // account's playlists, the same screen the
+                                // Spotify route opens.
+                                SpotifyLibraryScreen(
+                                    onOpenPlaylist = { playlist ->
+                                        viewModel.openDetail(
+                                            browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+                                            title = playlist.name,
+                                            subtitle = playlist.owner ?: context.getString(R.string.spotify),
+                                            thumbnailUrl = playlist.imageUrl,
+                                            type = BrowseType.PLAYLIST,
                                         )
                                     },
-                                    // The whole device, not just the three
-                                    // readings: playlists and the folders his
-                                    // files actually sit in belong here too.
-                                    tabs = LocalFolderTab.DEVICE,
-                                    playlists = offlinePlaylistGroups,
-                                    onCreatePlaylist = { creatingOfflinePlaylist = true },
+                                    onOpenLogin = { showSpotifyLogin = true },
+                                    onOpenTokenSetup = { showSpotifyCanvasAuth = true },
+                                    contentPadding = listPadding,
                                 )
                             } else LibraryScreen(
                                 signedIn = signedIn,
@@ -3948,8 +4292,10 @@ private fun BocchiApp(
                                 onRefresh = { viewModel.refresh(MainViewModel.Feed.LIBRARY) },
                                 pullState = libraryPull,
                                 contentPadding = listPadding,
-                                links = libraryLinks(),
-                                deviceItems = libraryDeviceItems(downloadedReleases) + localPlaylistItems,
+                                // YouTube Music mode shows YouTube Music only: downloads,
+                                // local files and Spotify each have their own section.
+                                links = emptyList(),
+                                deviceItems = emptyList(),
                             )
                         }
                     }
@@ -3972,6 +4318,21 @@ private fun BocchiApp(
                     }
                 }
 
+                if ((homeSource == HOME_SOURCE_LOCAL || homeSource == HOME_SOURCE_MIXED) &&
+                    detail == null && route == null &&
+                    (selectedTab == TAB_HOME || selectedTab == TAB_LIBRARY) &&
+                    !mediaGranted
+                ) {
+                    com.bocchi.player.ui.components.MediaPermissionCard(
+                        permanentlyDenied = mediaPermanentlyDenied,
+                        onRequest = {
+                            mediaAsked = true
+                            mediaPermissionLauncher.launch(mediaPermission)
+                        },
+                        onOpenSettings = { com.bocchi.player.ui.components.openAppSettings(context) },
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
                 // The top-bar footprint is transparent on every page so the
                 // shared app-level gradient is continuous; its controls float
                 // as separate circles in both the glass and blur materials.
@@ -4062,9 +4423,11 @@ private fun BocchiApp(
                             detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()
                             detail != null -> detail.title
                             selectedMoodGenre != null -> selectedMoodGenre?.title.orEmpty()
-                            else -> tabs[selectedTab].let {
+                            // Search is a fifth page with no bottom tab, so the
+                            // index can run past the tab list.
+                            else -> tabs.getOrNull(selectedTab)?.let {
                                 if (it.label == "Play") stringResource(R.string.listen_now) else it.label
-                            }
+                            } ?: searchLabel
                         }
                     },
                     // Every page, in either material, uses separated floating
@@ -4117,15 +4480,17 @@ private fun BocchiApp(
                                 onQueryChange = viewModel::onQueryChange,
                                 onSubmit = viewModel::submitSearch,
                                 focusRequester = searchFieldFocus,
-                                placeholder = org.jetbrains.compose.resources.stringResource(
-                                    if (searchSource == SearchSource.LIBRARY) {
-                                        SharedRes.string.search_library_hint
-                                    } else if (searchSource == SearchSource.ADDONS) {
-                                        SharedRes.string.search_addons_hint
-                                    } else {
-                                        SharedRes.string.search_hint
-                                    },
-                                ),
+                                placeholder = if (searchSource == SearchSource.SPOTIFY) {
+                                    androidx.compose.ui.res.stringResource(R.string.search_spotify_hint)
+                                } else {
+                                    org.jetbrains.compose.resources.stringResource(
+                                        when (searchSource) {
+                                            SearchSource.DEVICE -> SharedRes.string.search_library_hint
+                                            SearchSource.ADDONS -> SharedRes.string.search_addons_hint
+                                            else -> SharedRes.string.search_hint
+                                        },
+                                    )
+                                },
                             )
                         }
                     } else null,
@@ -4449,7 +4814,7 @@ private fun BocchiApp(
                     // and the pair folds together on scroll. See [GlassNavBar].
                     GlassNavBar(
                         tabs = tabs,
-                        selectedIndex = selectedTab,
+                        selectedIndex = if (selectedTab == TAB_SEARCH) TAB_EXPLORE else selectedTab,
                         onTabSelected = onTabSelected,
                         scrollConnection = navBarScroll,
                         song = player.song,
@@ -4501,10 +4866,12 @@ private fun BocchiApp(
                             },
                             onNext = { controller?.seekToNextMediaItem() },
                             onPrevious = { controller?.seekToPrevious() },
-                            onExpand = if (reducePlayerMotion) {
-                                { showNowPlaying = true }
-                            } else {
-                                playerSheetMotion::open
+                            // A tap on the bar either opens the player or, if he
+                            // asked for it, plays and pauses from where it sits.
+                            onExpand = when {
+                                miniPlayerTap == MiniPlayerTap.PLAY_PAUSE -> ({ togglePlayPause() })
+                                reducePlayerMotion -> ({ showNowPlaying = true })
+                                else -> playerSheetMotion::open
                             },
                             controlsLocked = controlsLocked,
                             onBlockedControl = showHostOnlyNotice,
@@ -4517,7 +4884,7 @@ private fun BocchiApp(
                     }
                     FloatingBottomBar(
                         tabs = tabs,
-                        selectedIndex = selectedTab,
+                        selectedIndex = if (selectedTab == TAB_SEARCH) TAB_EXPLORE else selectedTab,
                         hazeState = hazeState,
                         onTabSelected = onTabSelected,
                         onActiveTabTap = onActiveTabTap,
@@ -5709,12 +6076,14 @@ private fun BocchiApp(
                 tween<IntOffset>(durationMillis = 560, easing = OnboardingDismissEasing),
             ) { it },
         ) {
+            val profilePrefs = androidx.compose.ui.platform.LocalContext.current
+                .getSharedPreferences("bocchi_profile", android.content.Context.MODE_PRIVATE)
             OnboardingScreen(
                 signedIn = signedIn,
                 initialName = remember {
-                    ListenTogether.nickname().ifBlank { account?.name.orEmpty() }
+                    profilePrefs.getString("name", null).orEmpty().ifBlank { account?.name.orEmpty() }
                 },
-                onNameChosen = ListenTogether::setNickname,
+                onNameChosen = { name -> profilePrefs.edit().putString("name", name.trim().take(80)).apply() },
                 onSignIn = { webSession = WebSessionMode.SIGN_IN },
                 onFinish = AppSettings::setOnboardingComplete,
             )

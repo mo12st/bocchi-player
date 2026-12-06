@@ -219,10 +219,12 @@ private fun ColumnScope.NamePage(
     ) {
         Column {
             Spacer(Modifier.height(56.dp))
-            Image(
+            // The mark follows the app's colour, like the wordmark on Home.
+            Icon(
                 painter = painterResource(Res.drawable.ic_logo),
                 contentDescription = null,
-                modifier = Modifier.size(width = 46.dp, height = 30.dp),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(width = 26.6.dp, height = 30.dp),
             )
         }
     }
@@ -307,7 +309,7 @@ private fun Title(text: String) {
         style = MaterialTheme.typography.displayLarge.copy(
             fontSize = 40.sp,
             lineHeight = 44.sp,
-            letterSpacing = (-1.2).sp,
+            letterSpacing = 0.sp,
         ),
         color = Color.White,
     )
@@ -322,7 +324,7 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: ()
     val style = MaterialTheme.typography.displayLarge.copy(
         fontSize = 26.sp,
         lineHeight = 30.sp,
-        letterSpacing = (-0.6).sp,
+        letterSpacing = 0.sp,
         color = Color.White,
     )
     Box(

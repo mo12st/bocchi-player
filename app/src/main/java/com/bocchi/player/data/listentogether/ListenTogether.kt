@@ -696,10 +696,13 @@ object ListenTogether {
     private var socketJob: Job? = null
 
     fun init(context: Context) {
-        // Bocchi ships no party server. With no address configured nothing here starts.
-        if (BuildConfig.LISTEN_TOGETHER_SERVER.isBlank()) return
+        // Set before anything else, including the early return below: the rest of
+        // this object reads these, and "nothing starts" must not mean "reading a
+        // preference throws" (it did, on first launch, and took the app down).
         appContext = context.applicationContext
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // Bocchi ships no party server. With no address configured nothing here starts.
+        if (BuildConfig.LISTEN_TOGETHER_SERVER.isBlank()) return
         val rawSaved = prefs.getString(KEY_SERVER, null)?.trim().orEmpty()
         val normalizedSaved = when (val res = parseAndNormalizeServerUrl(rawSaved)) {
             is ServerUrlValidationResult.Valid -> res.normalizedUrl
@@ -805,9 +808,11 @@ object ListenTogether {
     /** Whether this device has an account it can jam as. */
     fun canJoin(): Boolean = identity() != null
 
-    fun nickname(): String = prefs.getString(KEY_NICKNAME, null).orEmpty()
+    fun nickname(): String =
+        if (this::prefs.isInitialized) prefs.getString(KEY_NICKNAME, null).orEmpty() else ""
 
     fun setNickname(value: String) {
+        if (!this::prefs.isInitialized) return
         prefs.edit().putString(KEY_NICKNAME, value.trim().take(80)).apply()
     }
 

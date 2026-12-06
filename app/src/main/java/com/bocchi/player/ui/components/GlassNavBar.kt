@@ -30,6 +30,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.bocchi.player.ui.theme.BarPill
+import com.bocchi.player.ui.theme.LocalBarCorner
+import com.bocchi.player.ui.theme.LocalTabLabels
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -120,10 +123,17 @@ fun GlassNavBar(
     // Held for the same reason [tabs] is. The glass factory below closes over
     // this shape, and a fresh RoundedCornerShape each pass means a fresh factory
     // lambda, which the tab bar sees as a changed argument and recomposes on.
-    val pillShape = remember { RoundedCornerShape(percent = 50) }
+    // The bar's own corner. The look leaves it a full pill; a corner setting can
+    // square it off, and nothing else about the bar changes.
+    val barCorner = LocalBarCorner.current
+    val pillShape = remember(barCorner) {
+        if (barCorner >= BarPill) RoundedCornerShape(percent = 50) else RoundedCornerShape(barCorner)
+    }
     val contentColor = glassContentColor()
-    val selectedColor = contentColor
-    val unselectedColor = contentColor.copy(alpha = 0.65f)
+    // Selected takes the theme accent, unselected the muted ink: the same pair
+    // the plain bar draws, so the two bars read as one app.
+    val selectedColor = MaterialTheme.colorScheme.primary
+    val unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant
     val haptics = rememberHaptics()
 
     // The tab content lambdas below are captured once per contentKey and held
@@ -261,17 +271,28 @@ fun GlassNavBar(
                 )
             }
             val title = @Composable {
-                Text(
-                    text = tab.label,
-                    style = tabLabelStyle(),
-                    color = tint,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    // The library's Tab stacks the glyph and the label
-                    // with nothing between them; the plain bar spaces
-                    // them, and this is where that gap goes.
-                    modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
-                )
+                // Five labels share one bar, so they stay at the normal text size
+                // even when the phone's font size is turned up; at 1.3x a word
+                // like "استكشف" no longer fits its tab and was cut to "ستكش..".
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                if (LocalTabLabels.current) androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                        density.density,
+                        fontScale = minOf(density.fontScale, 1f),
+                    ),
+                ) {
+                    Text(
+                        text = tab.label,
+                        style = tabLabelStyle(),
+                        color = tint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        // The library's Tab stacks the glyph and the label
+                        // with nothing between them; the plain bar spaces
+                        // them, and this is where that gap goes.
+                        modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
+                    )
+                }
             }
             if (index == standaloneIndex) {
                 // Titled for the expanded bar, where it is the pill's last tab.

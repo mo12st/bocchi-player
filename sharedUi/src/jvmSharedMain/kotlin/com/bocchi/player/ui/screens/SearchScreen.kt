@@ -83,6 +83,8 @@ import com.bocchi.player.ui.components.PAGE_GUTTER
 import com.bocchi.player.ui.components.RowMoreButton
 import com.bocchi.player.ui.components.ROW_DIVIDER_INSET
 import com.bocchi.player.ui.components.SearchField
+import com.bocchi.player.data.spotify.SPOTIFY_PAGE_PREFIX
+import com.bocchi.player.data.spotify.SpotifyPlaylist
 import com.bocchi.player.ui.components.SongRow
 import com.bocchi.player.ui.components.SearchPlayingBars
 import com.bocchi.player.ui.components.thumbnailBorder
@@ -161,6 +163,15 @@ fun SearchScreen(
     onAddonHistoryClear: () -> Unit = {},
     /** The Library source's tracks for [query]; null while nothing is typed. */
     libraryResults: UiState<List<Song>>? = null,
+    /** Whether the page is searching the Spotify account instead of YouTube. */
+    searchingSpotify: Boolean = false,
+    /** The Spotify segment's playlists for the submitted query; null until one is submitted. */
+    spotifyResults: UiState<com.bocchi.player.data.spotify.SpotifySearchResults>? = null,
+    /** A Spotify row opens its playlist page; Spotify is browse-only in this app. */
+    onSpotifyPlaylistClick: (SpotifyPlaylist) -> Unit = {},
+    onSpotifyTrackClick: (com.bocchi.player.data.spotify.SpotifyTrack) -> Unit = {},
+    onSpotifyArtistClick: (com.bocchi.player.data.spotify.SpotifyArtistHit) -> Unit = {},
+    onSpotifyAlbumClick: (com.bocchi.player.data.spotify.SpotifyAlbumHit) -> Unit = {},
     /** Files on the device are a running order to play through, not a station seed. */
     onLibrarySongClick: (List<Song>, Int) -> Unit = onSongClick,
     /**
@@ -192,7 +203,7 @@ fun SearchScreen(
     // MainViewModel.suggestions. Nothing below it is worth showing while it is
     // up: the results are for whatever was searched before this edit began,
     // and so are the filter tabs above them.
-    val suggesting = suggestions.isNotEmpty() && !searchingLibrary && !searchingAddons
+    val suggesting = suggestions.isNotEmpty() && !searchingLibrary && !searchingAddons && !searchingSpotify
     // Live media results arrive from the parallel typeahead pipeline; show
     // them only while the user is still typing (suggestions visible), so they
     // appear as a dropdown beneath the text completions rather than floating
@@ -221,7 +232,9 @@ fun SearchScreen(
                     onQueryChange = onQueryChange,
                     onSubmit = onSubmit,
                     focusRequester = focusRequester,
-                    placeholder = if (searchingLibrary) {
+                    placeholder = if (searchingSpotify) {
+                        stringResource(Res.string.search_spotify_hint)
+                    } else if (searchingLibrary) {
                         stringResource(Res.string.search_library_hint)
                     } else if (searchingAddons) {
                         stringResource(Res.string.search_addons_hint)
@@ -233,7 +246,10 @@ fun SearchScreen(
             }
             if (sourceSwitcher != null) {
                 AnimatedVisibility(
-                    visible = query.isEmpty(),
+                    // Up whenever the page is about results, not just while the
+                    // field is empty: hidden behind a typed query, the other
+                    // sources looked like they did not exist.
+                    visible = !suggesting,
                     enter = fadeIn() + expandVertically(),
                     exit = fadeOut() + shrinkVertically(),
                 ) {
@@ -248,7 +264,7 @@ fun SearchScreen(
             // They are YouTube's categories, so the Library source has none.
             // The same selector as the sources above it and a folder's tabs, so
             // the app has one look for "pick one of these".
-            if (results != null && !suggesting && !searchingLibrary && !searchingAddons) {
+            if (results != null && !suggesting && !searchingLibrary && !searchingAddons && !searchingSpotify) {
                 PillSegmentedControl(
                     options = SearchFilter.entries.map { it.label },
                     selectedIndex = filter.ordinal,
@@ -264,6 +280,14 @@ fun SearchScreen(
             contentPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding()),
         ) {
             when {
+                searchingSpotify -> spotifySearchResults(
+                    query = query.trim(),
+                    results = spotifyResults,
+                    onPlaylistClick = onSpotifyPlaylistClick,
+                    onTrackClick = onSpotifyTrackClick,
+                    onArtistClick = onSpotifyArtistClick,
+                    onAlbumClick = onSpotifyAlbumClick,
+                )
                 searchingLibrary || searchingAddons -> librarySearchResults(
                     query = query.trim(),
                     results = if (searchingAddons) addonResults else libraryResults,
@@ -428,6 +452,116 @@ private fun searchSections(rows: List<SearchResult>, filter: SearchFilter): List
 }
 
 /**
+ * The Spotify segment's page: songs, artists, albums and playlists matching
+ * the query, from the one search answer.
+ *
+ * Spotify itself is browse-only in this app. A song plays as its YouTube Music
+ * match, an artist or album opens the YouTube Music page of that name, and a
+ * playlist opens its page, where tracks are read and matched.
+ */
+private fun LazyListScope.spotifySearchResults(
+    query: String,
+    results: UiState<com.bocchi.player.data.spotify.SpotifySearchResults>?,
+    onPlaylistClick: (SpotifyPlaylist) -> Unit,
+    onTrackClick: (com.bocchi.player.data.spotify.SpotifyTrack) -> Unit,
+    onArtistClick: (com.bocchi.player.data.spotify.SpotifyArtistHit) -> Unit,
+    onAlbumClick: (com.bocchi.player.data.spotify.SpotifyAlbumHit) -> Unit,
+) {
+    when (results) {
+        null -> item(key = "spotify:empty") {
+            MessageState(stringResource(Res.string.search_spotify_empty))
+        }
+        UiState.Loading -> songListSkeleton(keyPrefix = "skeleton:search:spotify")
+        is UiState.Error -> item(key = "spotify:error") { MessageState(results.message) }
+        is UiState.Success -> if (results.data.isEmpty) {
+            item(key = "spotify:no-match") {
+                MessageState(stringResource(Res.string.search_spotify_no_results, query))
+            }
+        } else {
+            val data = results.data
+            fun header(key: String, title: @Composable () -> String) = item(key = "spotify-section:$key") {
+                Text(
+                    text = title(),
+                    modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 16.dp, bottom = 6.dp),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            if (data.tracks.isNotEmpty()) {
+                header("songs") { stringResource(Res.string.search_spotify_songs) }
+                itemsIndexed(data.tracks.take(8), key = { i, t -> "spotify_track_" + t.id + "_" + i }) { _, track ->
+                    BrowseRow(
+                        item = BrowseItem(
+                            browseId = "spotify:track:" + track.id,
+                            title = track.title,
+                            subtitle = listOfNotNull(track.artist.ifBlank { null }, track.album).joinToString(" · "),
+                            thumbnailUrl = track.imageUrl,
+                            type = BrowseType.OTHER,
+                        ),
+                        onClick = { onTrackClick(track) },
+                    )
+                }
+            }
+            if (data.artists.isNotEmpty()) {
+                header("artists") { stringResource(Res.string.search_spotify_artists) }
+                itemsIndexed(data.artists.take(6), key = { i, a -> "spotify_artist_" + a.id + "_" + i }) { _, artist ->
+                    BrowseRow(
+                        item = BrowseItem(
+                            browseId = "spotify:artist:" + artist.id,
+                            title = artist.name,
+                            subtitle = "",
+                            thumbnailUrl = artist.imageUrl,
+                            type = BrowseType.ARTIST,
+                        ),
+                        onClick = { onArtistClick(artist) },
+                    )
+                }
+            }
+            if (data.albums.isNotEmpty()) {
+                header("albums") { stringResource(Res.string.search_spotify_albums) }
+                itemsIndexed(data.albums.take(6), key = { i, a -> "spotify_album_" + a.id + "_" + i }) { _, album ->
+                    BrowseRow(
+                        item = BrowseItem(
+                            browseId = "spotify:album:" + album.id,
+                            title = album.name,
+                            subtitle = listOfNotNull(album.artist, album.year?.toString()).joinToString(" · "),
+                            thumbnailUrl = album.imageUrl,
+                            type = BrowseType.ALBUM,
+                        ),
+                        onClick = { onAlbumClick(album) },
+                    )
+                }
+            }
+            if (data.playlists.isNotEmpty()) {
+                header("playlists") { stringResource(Res.string.search_spotify_playlists) }
+                itemsIndexed(
+                    items = data.playlists,
+                    key = { index, playlist -> "spotify_" + playlist.id + "_" + index },
+                ) { index, playlist ->
+                    BrowseRow(
+                        item = BrowseItem(
+                            browseId = SPOTIFY_PAGE_PREFIX + playlist.id,
+                            title = playlist.name,
+                            subtitle = playlist.owner.orEmpty(),
+                            thumbnailUrl = playlist.imageUrl,
+                            type = BrowseType.PLAYLIST,
+                        ),
+                        onClick = { onPlaylistClick(playlist) },
+                    )
+                    if (index < data.playlists.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(start = ROW_DIVIDER_INSET),
+                            thickness = 0.5.dp,
+                            color = MaterialTheme.colorScheme.outline,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
  * The Library source's page: the Local Music folder's tracks that match, as
  * plain song rows. An artist or album hit needs no row of its own — every
  * track under that name matches too, so they are already here.
@@ -526,7 +660,7 @@ private fun TopResultCard(
             .contextClick(onLongPress),
     ) {
         Text(
-            text = "Top result",
+            text = stringResource(Res.string.top_result),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )

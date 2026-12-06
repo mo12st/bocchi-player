@@ -135,6 +135,53 @@ enum class ThemeMode(val label: String) {
 }
 
 /**
+ * The app's colour theme. [BOCCHI] is the original indigo; [AMOLED] is the same
+ * accent on true black (dark mode only, light mode keeps the light palette);
+ * the colour names tint the accent and the surfaces; [SPOTIFY], [APPLE],
+ * [YTMUSIC], [VINYL] and [IPOD] are look-alike palettes (colours and corner
+ * radii only, no logos); [CUSTOM] takes its accent
+ * from [AppSettings.customHue].
+ */
+enum class ColorTheme { BOCCHI, CLASSIC, AMOLED, OCEAN, FOREST, ROSE, SUNSET, SPOTIFY, APPLE, YTMUSIC, VINYL, IPOD, CUSTOM }
+
+/** The look: surfaces, corners and type, chosen separately from the colours. */
+enum class AppTheme { CLASSIC, PAPER, GLASS, POSTER }
+
+/**
+ * How round the cards and the bar are, on top of what the look asks for.
+ * [THEME] leaves the look in charge, so a look's own corner radius still shows;
+ * the rest override it without changing anything else about the look.
+ */
+enum class LookCorners { THEME, SMALL, MEDIUM, LARGE }
+
+/** Section labels: [THEME] follows the look, [CAPS] sets them in spaced capitals, [NORMAL] in sentence case. */
+enum class LookLabels { THEME, CAPS, NORMAL }
+
+/** Section heading size, relative to the look's own: [THEME] follows the look. */
+enum class LookTypeScale { THEME, SMALLER, LARGER }
+
+/** Hide tracks shorter than [seconds] from the local library and the downloads list. */
+enum class ShortTrackFilter(val seconds: Int) { OFF(0), UNDER_30(30), UNDER_60(60) }
+
+/** One scale over every text size in the app, on top of the phone's own font size. */
+enum class AppTextScale(val scale: Float) { SMALL(0.9f), DEFAULT(1f), LARGE(1.12f), LARGER(1.24f) }
+
+/** Which actions the phone notification carries beside the transport. */
+enum class NotificationButtons { BOTH, FAVORITE, NONE }
+
+/** Where a cold open lands. A player with no track yet is not one of the choices. */
+enum class StartScreen(val tabIndex: Int) { HOME(0), LIBRARY(3) }
+
+/** What tapping the mini player does. */
+enum class MiniPlayerTap { PLAYER, PLAY_PAUSE }
+
+/** How an album cover is cut: square, the card's own rounding, or a circle. */
+enum class ArtShape { SQUARE, ROUNDED, CIRCLE }
+
+/** How heavy the progress bar is drawn. */
+enum class ProgressStyle { THIN, THICK }
+
+/**
  * How the app's SF Pro Display is set. [DEFAULT] draws each weight one cut
  * lighter and spaces it to Apple Music's own screens; [LEGACY] is the cut the
  * app shipped with before that, every weight its own and spaced tight.
@@ -255,7 +302,7 @@ object AppSettings {
      * HLS downloads always stay private because they are a playlist package,
      * not one portable audio file.
      */
-    val exportDownloads = MutableStateFlow(false)
+    val exportDownloads = MutableStateFlow(true)
 
     /**
      * Check the playlists downloaded whole for newly added songs and download
@@ -465,6 +512,47 @@ object AppSettings {
 
     val playbackSpeed = MutableStateFlow(1.0f)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
+    val colorTheme = MutableStateFlow(ColorTheme.BOCCHI)
+
+    /** The look, on top of [colorTheme]'s palette. Classic is the app as it was. */
+    val appTheme = MutableStateFlow(AppTheme.CLASSIC)
+    /** Corners, label case and heading size on top of [appTheme]; THEME leaves the look in charge. */
+    val lookCorners = MutableStateFlow(LookCorners.THEME)
+    val lookLabels = MutableStateFlow(LookLabels.THEME)
+    val lookTypeScale = MutableStateFlow(LookTypeScale.THEME)
+    /**
+     * Pause when headphones are unplugged. On is what the player has always
+     * done; off keeps the music going through the phone's own speaker.
+     */
+    val pauseOnUnplug = MutableStateFlow(true)
+    /** Keep the screen awake while Now Playing is open. */
+    val keepPlayerAwake = MutableStateFlow(false)
+    /** Hide tracks shorter than this from the local library and the downloads list. */
+    val hideShortTracks = MutableStateFlow(ShortTrackFilter.OFF)
+    /** One scale over every text size, on top of the phone's own font size. */
+    val textScale = MutableStateFlow(AppTextScale.DEFAULT)
+    /** Stronger text and outlines, for sunlight and for anyone who needs it. */
+    val highContrast = MutableStateFlow(false)
+    /** Favourite and shuffle on the notification, favourite only, or neither. */
+    val notificationButtons = MutableStateFlow(NotificationButtons.BOTH)
+    /** Where a cold open lands. */
+    val startScreen = MutableStateFlow(StartScreen.HOME)
+    /** What a tap on the mini player does. */
+    val miniPlayerTap = MutableStateFlow(MiniPlayerTap.PLAYER)
+    /** Covers in lists: square, rounded or a circle. */
+    val artShape = MutableStateFlow(ArtShape.ROUNDED)
+    /** The progress bar: thin, as it is today, or thicker. */
+    val progressStyle = MutableStateFlow(ProgressStyle.THIN)
+    /** Labels under the tab bar's glyphs. */
+    val tabLabels = MutableStateFlow(true)
+    /**
+     * Which home-screen icon the user picked. A mirror of the enabled
+     * launcher alias — see [AppIcon] — kept here so the settings row can
+     * show a tick without asking the package manager on every frame.
+     */
+    val appIcon = MutableStateFlow(AppIcon.CORAL)
+    /** Hue in degrees, 0 to 360, the accent of [ColorTheme.CUSTOM]. */
+    val customHue = MutableStateFlow(265f)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
 
     /** Keep playing similar music once the queue runs out. */
@@ -1039,6 +1127,21 @@ object AppSettings {
             likedTitle = context.getString(com.bocchi.player.R.string.auto_liked),
         )
         readAll()
+        // The enabled launcher alias is the truth, not a preference: it is what
+        // the launcher draws, and it survives an update by itself. Read here,
+        // where the Context is, rather than in readAll(), which reload() also
+        // calls without one.
+        appIcon.value = AppIcon.current(context)
+        // The system's remove-animations switch wins over the in-app one: a
+        // phone that asked for no motion gets no motion from this app either.
+        if (android.provider.Settings.Global.getFloat(
+                context.contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            ) == 0f
+        ) {
+            reduceAnimation.value = true
+        }
         watchConnection(context)
     }
 
@@ -1095,7 +1198,7 @@ object AppSettings {
         migrateDownloadQuality()
         downloadQuality.value = readDownloadQuality()
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, true)
-        exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, false)
+        exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, true)
         syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, false)
         downloadLikedSongs.value = prefs.getBoolean(KEY_DOWNLOAD_LIKED_SONGS, false)
         crossfadeSeconds.value = prefs.getInt(KEY_CROSSFADE, 0)
@@ -1143,6 +1246,47 @@ object AppSettings {
         equalizerBands.value = readEqualizerBands()
         equalizerPreset.value = EqualizerPreset.matching(equalizerBands.value)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
+        colorTheme.value = runCatching {
+            ColorTheme.valueOf(prefs.getString(KEY_COLOR_THEME, null) ?: "BOCCHI")
+        }.getOrDefault(ColorTheme.BOCCHI)
+        appTheme.value = runCatching {
+            AppTheme.valueOf(prefs.getString(KEY_APP_THEME, null) ?: AppTheme.CLASSIC.name)
+        }.getOrDefault(AppTheme.CLASSIC)
+        lookCorners.value = runCatching {
+            LookCorners.valueOf(prefs.getString(KEY_LOOK_CORNERS, null) ?: LookCorners.THEME.name)
+        }.getOrDefault(LookCorners.THEME)
+        lookLabels.value = runCatching {
+            LookLabels.valueOf(prefs.getString(KEY_LOOK_LABELS, null) ?: LookLabels.THEME.name)
+        }.getOrDefault(LookLabels.THEME)
+        lookTypeScale.value = runCatching {
+            LookTypeScale.valueOf(prefs.getString(KEY_LOOK_TYPE_SCALE, null) ?: LookTypeScale.THEME.name)
+        }.getOrDefault(LookTypeScale.THEME)
+        pauseOnUnplug.value = prefs.getBoolean(KEY_PAUSE_ON_UNPLUG, true)
+        keepPlayerAwake.value = prefs.getBoolean(KEY_KEEP_SCREEN_AWAKE, false)
+        hideShortTracks.value = runCatching {
+            ShortTrackFilter.valueOf(prefs.getString(KEY_HIDE_SHORT_TRACKS, null) ?: ShortTrackFilter.OFF.name)
+        }.getOrDefault(ShortTrackFilter.OFF)
+        textScale.value = runCatching {
+            AppTextScale.valueOf(prefs.getString(KEY_TEXT_SCALE, null) ?: AppTextScale.DEFAULT.name)
+        }.getOrDefault(AppTextScale.DEFAULT)
+        highContrast.value = prefs.getBoolean(KEY_HIGH_CONTRAST, false)
+        notificationButtons.value = runCatching {
+            NotificationButtons.valueOf(prefs.getString(KEY_NOTIFICATION_BUTTONS, null) ?: NotificationButtons.BOTH.name)
+        }.getOrDefault(NotificationButtons.BOTH)
+        startScreen.value = runCatching {
+            StartScreen.valueOf(prefs.getString(KEY_START_SCREEN, null) ?: StartScreen.HOME.name)
+        }.getOrDefault(StartScreen.HOME)
+        miniPlayerTap.value = runCatching {
+            MiniPlayerTap.valueOf(prefs.getString(KEY_MINI_PLAYER_TAP, null) ?: MiniPlayerTap.PLAYER.name)
+        }.getOrDefault(MiniPlayerTap.PLAYER)
+        artShape.value = runCatching {
+            ArtShape.valueOf(prefs.getString(KEY_ART_SHAPE, null) ?: ArtShape.ROUNDED.name)
+        }.getOrDefault(ArtShape.ROUNDED)
+        progressStyle.value = runCatching {
+            ProgressStyle.valueOf(prefs.getString(KEY_PROGRESS_STYLE, null) ?: ProgressStyle.THIN.name)
+        }.getOrDefault(ProgressStyle.THIN)
+        tabLabels.value = prefs.getBoolean(KEY_TAB_LABELS, true)
+        customHue.value = prefs.getFloat(KEY_CUSTOM_HUE, 265f).coerceIn(0f, 360f)
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
         }.getOrDefault(ThemeMode.DARK)
@@ -1156,6 +1300,8 @@ object AppSettings {
         showBestPart.value = prefs.getBoolean(KEY_BEST_PART, true)
         showListenTogetherButton.value = false
         homeSource.value = prefs.getString(KEY_HOME_SOURCE, HOME_SOURCE_LOCAL) ?: HOME_SOURCE_LOCAL
+        updateDismissedTag.value = prefs.getString(KEY_UPDATE_DISMISSED_TAG, "").orEmpty()
+        updateCheckedAt.value = prefs.getLong(KEY_UPDATE_CHECKED_AT, 0L)
         reduceAnimation.value = prefs.getBoolean(KEY_REDUCE_ANIMATION, false)
         onboardingComplete.value = prefs.getBoolean(KEY_ONBOARDING_COMPLETE, false)
         highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, false)
@@ -1617,6 +1763,101 @@ object AppSettings {
     fun setHomeSource(value: String) {
         homeSource.value = value
         prefs.edit().putString(KEY_HOME_SOURCE, value).apply()
+    }
+
+    fun setAppTheme(value: AppTheme) {
+        appTheme.value = value
+        prefs.edit().putString(KEY_APP_THEME, value.name).apply()
+    }
+
+    fun setLookCorners(value: LookCorners) {
+        lookCorners.value = value
+        prefs.edit().putString(KEY_LOOK_CORNERS, value.name).apply()
+    }
+
+    fun setLookLabels(value: LookLabels) {
+        lookLabels.value = value
+        prefs.edit().putString(KEY_LOOK_LABELS, value.name).apply()
+    }
+
+    fun setLookTypeScale(value: LookTypeScale) {
+        lookTypeScale.value = value
+        prefs.edit().putString(KEY_LOOK_TYPE_SCALE, value.name).apply()
+    }
+
+    fun setPauseOnUnplug(value: Boolean) {
+        pauseOnUnplug.value = value
+        prefs.edit().putBoolean(KEY_PAUSE_ON_UNPLUG, value).apply()
+    }
+
+    fun setKeepPlayerAwake(value: Boolean) {
+        keepPlayerAwake.value = value
+        prefs.edit().putBoolean(KEY_KEEP_SCREEN_AWAKE, value).apply()
+    }
+
+    fun setHideShortTracks(value: ShortTrackFilter) {
+        hideShortTracks.value = value
+        prefs.edit().putString(KEY_HIDE_SHORT_TRACKS, value.name).apply()
+    }
+
+    fun setTextScale(value: AppTextScale) {
+        textScale.value = value
+        prefs.edit().putString(KEY_TEXT_SCALE, value.name).apply()
+    }
+
+    fun setHighContrast(value: Boolean) {
+        highContrast.value = value
+        prefs.edit().putBoolean(KEY_HIGH_CONTRAST, value).apply()
+    }
+
+    fun setNotificationButtons(value: NotificationButtons) {
+        notificationButtons.value = value
+        prefs.edit().putString(KEY_NOTIFICATION_BUTTONS, value.name).apply()
+    }
+
+    fun setStartScreen(value: StartScreen) {
+        startScreen.value = value
+        prefs.edit().putString(KEY_START_SCREEN, value.name).apply()
+    }
+
+    fun setMiniPlayerTap(value: MiniPlayerTap) {
+        miniPlayerTap.value = value
+        prefs.edit().putString(KEY_MINI_PLAYER_TAP, value.name).apply()
+    }
+
+    fun setArtShape(value: ArtShape) {
+        artShape.value = value
+        prefs.edit().putString(KEY_ART_SHAPE, value.name).apply()
+    }
+
+    fun setProgressStyle(value: ProgressStyle) {
+        progressStyle.value = value
+        prefs.edit().putString(KEY_PROGRESS_STYLE, value.name).apply()
+    }
+
+    fun setTabLabels(value: Boolean) {
+        tabLabels.value = value
+        prefs.edit().putBoolean(KEY_TAB_LABELS, value).apply()
+    }
+
+    fun setColorTheme(value: ColorTheme) {
+        colorTheme.value = value
+        prefs.edit().putString(KEY_COLOR_THEME, value.name).apply()
+    }
+
+    /**
+     * Switches the launcher alias. Nothing is written to prefs: the package
+     * manager's own record of which alias is enabled is what the launcher reads
+     * and what survives an update, so there is no second copy to drift.
+     */
+    fun setAppIcon(context: Context, value: AppIcon) {
+        AppIcon.apply(context, value)
+        appIcon.value = value
+    }
+
+    fun setCustomHue(value: Float) {
+        customHue.value = value.coerceIn(0f, 360f)
+        prefs.edit().putFloat(KEY_CUSTOM_HUE, customHue.value).apply()
     }
 
     fun setThemeMode(value: ThemeMode) {
@@ -2231,6 +2472,24 @@ object AppSettings {
         return cleaned.ifBlank { DEFAULT_DOWNLOAD_FOLDER }
     }
 
+    /**
+     * The update reminder: which release was waved away, and when the feed was
+     * last asked. One release is mentioned once, and the feed is asked at most
+     * once a day, so the check costs nothing and never nags.
+     */
+    val updateDismissedTag = MutableStateFlow("")
+    val updateCheckedAt = MutableStateFlow(0L)
+
+    fun dismissUpdate(tag: String) {
+        updateDismissedTag.value = tag
+        prefs.edit().putString(KEY_UPDATE_DISMISSED_TAG, tag).apply()
+    }
+
+    fun setUpdateCheckedAt(millis: Long) {
+        updateCheckedAt.value = millis
+        prefs.edit().putLong(KEY_UPDATE_CHECKED_AT, millis).apply()
+    }
+
     fun setLocalMusicSort(value: LocalMusicSort) {
         localMusicSort.value = value
         prefs.edit().putString(KEY_LOCAL_MUSIC_SORT, value.name).apply()
@@ -2557,6 +2816,23 @@ object AppSettings {
     private const val KEY_EQ_BANDS = "equalizer_bands"
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"
+    private const val KEY_COLOR_THEME = "color_theme"
+    private const val KEY_APP_THEME = "app_theme"
+    private const val KEY_LOOK_CORNERS = "look_corners"
+    private const val KEY_LOOK_LABELS = "look_labels"
+    private const val KEY_LOOK_TYPE_SCALE = "look_type_scale"
+    private const val KEY_PAUSE_ON_UNPLUG = "pause_on_unplug"
+    private const val KEY_KEEP_SCREEN_AWAKE = "keep_screen_awake"
+    private const val KEY_HIDE_SHORT_TRACKS = "hide_short_tracks"
+    private const val KEY_TEXT_SCALE = "text_scale"
+    private const val KEY_HIGH_CONTRAST = "high_contrast"
+    private const val KEY_NOTIFICATION_BUTTONS = "notification_buttons"
+    private const val KEY_START_SCREEN = "start_screen"
+    private const val KEY_MINI_PLAYER_TAP = "mini_player_tap"
+    private const val KEY_ART_SHAPE = "art_shape"
+    private const val KEY_PROGRESS_STYLE = "progress_style"
+    private const val KEY_TAB_LABELS = "tab_labels"
+    private const val KEY_CUSTOM_HUE = "custom_hue"
     private const val KEY_APP_FONT = "app_font"
     private const val KEY_AUTOPLAY = "autoplay"
     private const val KEY_SHUFFLE_ENABLED = "shuffle_enabled"
@@ -2615,6 +2891,9 @@ object AppSettings {
     private const val KEY_REPLAY_GENRES = "replay_genres"
     private const val KEY_FILTER_NON_MUSIC_AUDIO = "filter_non_music_audio"
     private const val KEY_SHOW_CACHE_FOLDER = "show_cache_folder"
+    private const val KEY_UPDATE_DISMISSED_TAG = "update_dismissed_tag"
+    private const val KEY_UPDATE_CHECKED_AT = "update_checked_at"
+
     private const val KEY_LOCAL_MUSIC_SORT = "local_music_sort"
     /** The folder downloads land in when nothing else has been chosen. */
     const val DEFAULT_DOWNLOAD_FOLDER = "Bocchi"

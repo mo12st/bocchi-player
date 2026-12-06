@@ -1,5 +1,6 @@
 package com.bocchi.player.ui.screens
 
+import com.bocchi.player.data.AppUpdateChecker
 import com.bocchi.player.ui.icons.SfIcons
 import com.bocchi.player.wear.WatchInstaller
 import android.content.Context
@@ -36,6 +37,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.ScrollState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Animation
@@ -128,10 +130,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.viewinterop.AndroidView
-import com.bocchi.player.AppIcon
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -160,6 +162,17 @@ import com.bocchi.player.data.NerdStats
 import com.bocchi.player.data.scrobbling.LastFM
 import com.bocchi.player.data.listentogether.ListenTogether
 import com.bocchi.player.data.settings.AppSettings
+import com.bocchi.player.data.settings.LookCorners
+import com.bocchi.player.data.settings.LookLabels
+import com.bocchi.player.data.settings.LookTypeScale
+import com.bocchi.player.data.settings.ShortTrackFilter
+import com.bocchi.player.data.settings.AppTextScale
+import com.bocchi.player.data.settings.MiniPlayerTap
+import com.bocchi.player.data.settings.NotificationButtons
+import com.bocchi.player.data.settings.StartScreen
+import com.bocchi.player.data.settings.ArtShape
+import com.bocchi.player.data.settings.ProgressStyle
+import com.bocchi.player.data.settings.AppTheme
 import com.bocchi.player.data.settings.OutputPcmMode
 import com.bocchi.player.data.settings.BitPerfectMode
 import com.bocchi.player.playback.AudioOutputStatus
@@ -172,12 +185,18 @@ import com.bocchi.player.data.sources.DeviceCodecs
 import com.bocchi.player.data.settings.AudioQuality
 import com.bocchi.player.data.settings.DownloadQuality
 import com.bocchi.player.data.settings.ThemeMode
+import com.bocchi.player.data.settings.AppIcon
+import com.bocchi.player.data.settings.ColorTheme
+import androidx.compose.foundation.border
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.bocchi.player.data.settings.AppFont
 import com.bocchi.player.data.settings.PlayerTheme
 import com.bocchi.player.data.stats.Backup
 import com.bocchi.player.playback.AudioCache
 import com.bocchi.player.ui.player.fullBleedArtworkAvailable
 import kotlinx.coroutines.launch
+import com.bocchi.player.data.lyrics.LyricsTranslation
 import kotlin.math.roundToInt
 import java.util.Locale
 
@@ -273,6 +292,21 @@ fun SettingsScreen(
     val lyricsSources by AppSettings.lyricsSources.collectAsStateWithLifecycle()
     val translationLanguage by AppSettings.translationLanguage.collectAsStateWithLifecycle()
     val theme by AppSettings.themeMode.collectAsStateWithLifecycle()
+    val appTheme by AppSettings.appTheme.collectAsStateWithLifecycle()
+    val lookCorners by AppSettings.lookCorners.collectAsStateWithLifecycle()
+    val lookLabels by AppSettings.lookLabels.collectAsStateWithLifecycle()
+    val lookTypeScale by AppSettings.lookTypeScale.collectAsStateWithLifecycle()
+    val textScale by AppSettings.textScale.collectAsStateWithLifecycle()
+    val highContrast by AppSettings.highContrast.collectAsStateWithLifecycle()
+    val pauseOnUnplug by AppSettings.pauseOnUnplug.collectAsStateWithLifecycle()
+    val keepPlayerAwake by AppSettings.keepPlayerAwake.collectAsStateWithLifecycle()
+    val hideShortTracks by AppSettings.hideShortTracks.collectAsStateWithLifecycle()
+    val notificationButtons by AppSettings.notificationButtons.collectAsStateWithLifecycle()
+    val startScreen by AppSettings.startScreen.collectAsStateWithLifecycle()
+    val miniPlayerTap by AppSettings.miniPlayerTap.collectAsStateWithLifecycle()
+    val artShape by AppSettings.artShape.collectAsStateWithLifecycle()
+    val progressStyle by AppSettings.progressStyle.collectAsStateWithLifecycle()
+    val tabLabels by AppSettings.tabLabels.collectAsStateWithLifecycle()
     val appFont by AppSettings.appFont.collectAsStateWithLifecycle()
     val sessionId by AppSettings.audioSessionId.collectAsStateWithLifecycle()
     val outputPcmMode by AppSettings.outputPcmMode.collectAsStateWithLifecycle()
@@ -505,13 +539,25 @@ fun SettingsScreen(
                 // the row needs before it will do anything.
             }
 
+            // The categories, each a page of its own — until there is a query,
+            // when their rows answer here instead (below).
+            if (!searching) {
+                SettingsCategoryList(onOpen = onOpenSection)
+                if (watchAvailable) {
+                    SettingsGroup {
+                        WearOsSettingsRow(onClick = onWearOs)
+                    }
+                }
+            }
+        }
+
             // The row that used to sit at the top of this group was called
             // "Lossless / HQ Audio" and toggled `SourceRegistry.setModuleEnabled` —
             // it switched the *module source* on and off, not lossless. Sources
             // above lists that as the module's own row now. Lossless itself is no
             // longer a setting at all — see
             // [SourceResolver.requestForNow][com.bocchi.player.data.sources.SourceResolver.requestForNow].
-            SearchableSettingsGroup(search, header = stringResource(R.string.audio_quality)) {
+        if (shows(SettingsCategory.AUDIO)) SearchableSettingsGroup(search, header = stringResource(R.string.audio_quality)) {
                 val sourceTitle = stringResource(R.string.source)
                 val sourceSubtitle = stringResource(R.string.sources_subtitle)
                 row(sourceTitle, sourceSubtitle, "addon", "lossless") {
@@ -595,24 +641,68 @@ fun SettingsScreen(
                 }
             }
 
-            // The categories, each a page of its own — until there is a query,
-            // when their rows answer here instead (below).
-            if (!searching) {
-                SettingsCategoryList(onOpen = onOpenSection)
-                if (watchAvailable) {
-                    SettingsGroup {
-                        WearOsSettingsRow(onClick = onWearOs)
-                    }
-                }
-            }
-        }
 
         // Its own group rather than rows bolted onto the two above, because a
         // download is not a third kind of connection. The ceilings answer "what
         // does this minute cost"; these answer "what am I keeping, and when may
         // it be fetched" — and those two questions only make sense read
         // together, which is what puts them side by side here.
-        if (shows(SettingsCategory.DOWNLOADS)) SearchableSettingsGroup(search, header = stringResource(R.string.downloads)) {
+        if (shows(SettingsCategory.LIBRARY)) SearchableSettingsGroup(search, header = stringResource(R.string.local_music)) {
+            val localMusicFolderTitle = stringResource(R.string.local_music_folder)
+            row(localMusicFolderTitle, "folder", "offline", "files") {
+                SettingsRow(
+                    icon = SfIcons.Folder,
+                    title = localMusicFolderTitle,
+                    subtitle = LocalMediaRepository.selectedFolderLabel(localMusicFolderUri)
+                        ?: stringResource(R.string.all_audio_folders),
+                    onClick = { localMusicFolderPicker.launch(null) },
+                )
+            }
+            if (localMusicFolderUri.isNotBlank()) {
+                val useAllAudioFoldersTitle = stringResource(R.string.use_all_audio_folders)
+                row(useAllAudioFoldersTitle, "folder") {
+                    SettingsRow(
+                        icon = SfIcons.LibraryMusic,
+                        title = useAllAudioFoldersTitle,
+                        subtitle = stringResource(R.string.use_all_audio_folders_subtitle),
+                        onClick = { AppSettings.setLocalMusicFolderUri("") },
+                    )
+                }
+            }
+            val filterNonMusicAudioTitle = stringResource(R.string.filter_non_music_audio)
+            row(filterNonMusicAudioTitle, "podcast", "recording") {
+                SettingsRow(
+                    icon = SfIcons.FilterAlt,
+                    title = filterNonMusicAudioTitle,
+                    subtitle = stringResource(R.string.filter_non_music_audio_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = filterNonMusicAudio,
+                            onCheckedChange = AppSettings::setFilterNonMusicAudio,
+                        )
+                    },
+                    onClick = { AppSettings.setFilterNonMusicAudio(!filterNonMusicAudio) },
+                )
+            }
+            val hideShortTitle = stringResource(R.string.hide_short_tracks)
+            row(hideShortTitle, "short", "clips", "interludes", "duration") {
+                SettingsRow(icon = SfIcons.FilterAlt, title = hideShortTitle)
+                SegmentedControl(
+                    options = ShortTrackFilter.entries.map { it.localizedLabel() },
+                    selectedIndex = ShortTrackFilter.entries.indexOf(hideShortTracks),
+                    onSelect = { AppSettings.setHideShortTracks(ShortTrackFilter.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+        }
+
+        val cacheUnlimited = cacheLimitBytes == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES
+        // The slider's last stop, one step past the largest fixed size, is
+        // "Unlimited" — see [AppSettings.setAudioCacheLimitBytes].
+        val cacheLimitMb = if (cacheUnlimited) CACHE_UNLIMITED_STOP_MB else (cacheLimitBytes / (1024 * 1024)).toInt()
+        val unlimitedLabel = stringResource(R.string.song_cache_unlimited)
+        val cacheLimitLabel = if (cacheUnlimited) unlimitedLabel else formatCacheSize(cacheLimitMb)
+        if (shows(SettingsCategory.LIBRARY)) SearchableSettingsGroup(search, header = stringResource(R.string.downloads)) {
             val downloadQualityTitle = stringResource(R.string.download_quality)
             row(downloadQualityTitle, "offline", "lossless") {
                 SettingsRow(
@@ -688,9 +778,9 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(
+        if (shows(SettingsCategory.AUDIO)) SearchableSettingsGroup(
             search,
-            header = stringResource(R.string.playback),
+            header = stringResource(R.string.settings_sound),
             footer = stringResource(R.string.bit_perfect_bypassed_footer).takeIf { bitPerfectReady },
         ) {
             val outputPrecisionTitle = stringResource(R.string.output_precision)
@@ -820,6 +910,66 @@ fun SettingsScreen(
                     )
                 }
             }
+            val spatialAudioTitle = stringResource(R.string.spatial_audio)
+            row(spatialAudioTitle, "surround", "3d") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.SurroundSound,
+                        title = spatialAudioTitle,
+                        // Widening a JOC stream would fight the object-based mix
+                        // Dolby has already spatialized, so the service holds this
+                        // off for the duration of an Atmos track — see
+                        // `PlaybackService.applySpatialAudioEnabled`. Said on the
+                        // row because the switch stays where the listener left it,
+                        // and a switch reading "on" over an effect that is not
+                        // running is the same silent lie the equaliser screen used
+                        // to tell.
+                        subtitle = if (playingDolbyAtmos) {
+                            stringResource(R.string.spatial_audio_atmos_subtitle)
+                        } else {
+                            stringResource(R.string.spatial_audio_subtitle)
+                        },
+                        trailing = {
+                            IosSwitch(
+                                checked = spatialAudio,
+                                onCheckedChange = AppSettings::setSpatialAudio,
+                            )
+                        },
+                        onClick = { AppSettings.setSpatialAudio(!spatialAudio) },
+                    )
+                }
+            }
+            // The presets sit beside the widener: both colour the sound rather
+            // than correct it, and both are one tap from the music.
+            val soundPresetTitle = stringResource(R.string.sound_preset)
+            row(soundPresetTitle, "preset", "radio", "cathedral", "water", "karaoke", "night", "vocal") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.SurroundSound,
+                        title = soundPresetTitle,
+                        subtitle = soundPresetLabel(soundPreset),
+                        onClick = { showSoundPresets = true },
+                    )
+                }
+            }
+            // The system panel is not listed here as well. A device with a
+            // Dolby or Dirac panel has something Bocchi cannot reproduce and
+            // keeps its row — but one level in, at the foot of the equaliser
+            // screen, rather than as a second equaliser entry alongside ours.
+            val equalizerTitle = stringResource(R.string.equalizer)
+            row(equalizerTitle, "eq", "bass", "treble") {
+                BypassedByBitPerfect(bitPerfectReady) {
+                    SettingsRow(
+                        icon = SfIcons.Tune,
+                        title = equalizerTitle,
+                        subtitle = stringResource(R.string.equalizer_subtitle),
+                        onClick = onEqualizer,
+                    )
+                }
+            }
+        }
+
+        if (shows(SettingsCategory.PLAYBACK)) SearchableSettingsGroup(search, header = stringResource(R.string.playback)) {
             // Automix decides its own length from each pair of tracks —
             // tempo, key, structure — so it replaces the manual slider rather
             // than needing it set to anything first.
@@ -839,6 +989,66 @@ fun SettingsScreen(
                         )
                     }
                 }
+            }
+            val pauseUnplugTitle = stringResource(R.string.pause_on_unplug)
+            row(pauseUnplugTitle, "headphones", "unplug", "cable", "speaker") {
+                SettingsRow(
+                    icon = SfIcons.Waves,
+                    title = pauseUnplugTitle,
+                    subtitle = stringResource(R.string.pause_on_unplug_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = pauseOnUnplug,
+                            onCheckedChange = AppSettings::setPauseOnUnplug,
+                        )
+                    },
+                    onClick = { AppSettings.setPauseOnUnplug(!pauseOnUnplug) },
+                )
+            }
+            val keepAwakeTitle = stringResource(R.string.keep_screen_awake)
+            row(keepAwakeTitle, "screen", "awake", "sleep", "display") {
+                SettingsRow(
+                    icon = SfIcons.Appearance,
+                    title = keepAwakeTitle,
+                    subtitle = stringResource(R.string.keep_screen_awake_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = keepPlayerAwake,
+                            onCheckedChange = AppSettings::setKeepPlayerAwake,
+                        )
+                    },
+                    onClick = { AppSettings.setKeepPlayerAwake(!keepPlayerAwake) },
+                )
+            }
+            val miniTapTitle = stringResource(R.string.mini_player_tap)
+            row(miniTapTitle, "mini player", "tap", "bar", "play", "pause") {
+                SettingsRow(icon = SfIcons.PlayCircle, title = miniTapTitle)
+                SegmentedControl(
+                    options = MiniPlayerTap.entries.map { it.localizedLabel() },
+                    selectedIndex = MiniPlayerTap.entries.indexOf(miniPlayerTap),
+                    onSelect = { AppSettings.setMiniPlayerTap(MiniPlayerTap.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val notifTitle = stringResource(R.string.notification_buttons)
+            row(notifTitle, "notification", "buttons", "favourite", "shuffle", "shade") {
+                SettingsRow(icon = SfIcons.SmartButton, title = notifTitle)
+                SegmentedControl(
+                    options = NotificationButtons.entries.map { it.localizedLabel() },
+                    selectedIndex = NotificationButtons.entries.indexOf(notificationButtons),
+                    onSelect = { AppSettings.setNotificationButtons(NotificationButtons.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val startTitle = stringResource(R.string.start_screen)
+            row(startTitle, "start", "open", "launch", "home", "library") {
+                SettingsRow(icon = SfIcons.Apps, title = startTitle)
+                SegmentedControl(
+                    options = StartScreen.entries.map { it.localizedLabel() },
+                    selectedIndex = StartScreen.entries.indexOf(startScreen),
+                    onSelect = { AppSettings.setStartScreen(StartScreen.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
             }
             val automixTitle = stringResource(R.string.automix)
             val artTransitionTitle = stringResource(R.string.automix_art_transition)
@@ -997,66 +1207,9 @@ fun SettingsScreen(
                     onClick = { AppSettings.setSleepTimerFadeOut(!sleepTimerFadeOut) },
                 )
             }
-            val spatialAudioTitle = stringResource(R.string.spatial_audio)
-            row(spatialAudioTitle, "surround", "3d") {
-                BypassedByBitPerfect(bitPerfectReady) {
-                    SettingsRow(
-                        icon = SfIcons.SurroundSound,
-                        title = spatialAudioTitle,
-                        // Widening a JOC stream would fight the object-based mix
-                        // Dolby has already spatialized, so the service holds this
-                        // off for the duration of an Atmos track — see
-                        // `PlaybackService.applySpatialAudioEnabled`. Said on the
-                        // row because the switch stays where the listener left it,
-                        // and a switch reading "on" over an effect that is not
-                        // running is the same silent lie the equaliser screen used
-                        // to tell.
-                        subtitle = if (playingDolbyAtmos) {
-                            stringResource(R.string.spatial_audio_atmos_subtitle)
-                        } else {
-                            stringResource(R.string.spatial_audio_subtitle)
-                        },
-                        trailing = {
-                            IosSwitch(
-                                checked = spatialAudio,
-                                onCheckedChange = AppSettings::setSpatialAudio,
-                            )
-                        },
-                        onClick = { AppSettings.setSpatialAudio(!spatialAudio) },
-                    )
-                }
-            }
-            // The presets sit beside the widener: both colour the sound rather
-            // than correct it, and both are one tap from the music.
-            val soundPresetTitle = stringResource(R.string.sound_preset)
-            row(soundPresetTitle, "preset", "radio", "cathedral", "water", "karaoke", "night", "vocal") {
-                BypassedByBitPerfect(bitPerfectReady) {
-                    SettingsRow(
-                        icon = SfIcons.SurroundSound,
-                        title = soundPresetTitle,
-                        subtitle = soundPresetLabel(soundPreset),
-                        onClick = { showSoundPresets = true },
-                    )
-                }
-            }
-            // The system panel is not listed here as well. A device with a
-            // Dolby or Dirac panel has something Bocchi cannot reproduce and
-            // keeps its row — but one level in, at the foot of the equaliser
-            // screen, rather than as a second equaliser entry alongside ours.
-            val equalizerTitle = stringResource(R.string.equalizer)
-            row(equalizerTitle, "eq", "bass", "treble") {
-                BypassedByBitPerfect(bitPerfectReady) {
-                    SettingsRow(
-                        icon = SfIcons.Tune,
-                        title = equalizerTitle,
-                        subtitle = stringResource(R.string.equalizer_subtitle),
-                        onClick = onEqualizer,
-                    )
-                }
-            }
         }
 
-        if (shows(SettingsCategory.CONTENT_PREFERENCES)) SearchableSettingsGroup(search, header = stringResource(R.string.content_preferences)) {
+        if (shows(SettingsCategory.SERVICES)) SearchableSettingsGroup(search, header = stringResource(R.string.content_preferences)) {
             val preferMusicOnlyTitle = stringResource(R.string.prefer_music_only)
             row(preferMusicOnlyTitle, "video", "audio", "music video", "convert", "song") {
                 SettingsRow(
@@ -1157,6 +1310,93 @@ fun SettingsScreen(
                     modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
+            val colorThemeTitle = stringResource(R.string.color_theme)
+            row(colorThemeTitle, "accent", "colour", "color", "amoled", "black", "ocean", "forest", "rose", "sunset", "custom", "hue") {
+                ColorThemePicker(title = colorThemeTitle)
+            }
+            // The look sits beside the colours rather than replacing them: a
+            // theme says how the app is drawn, a colour says what it is drawn in.
+            val appThemeTitle = stringResource(R.string.app_theme)
+            row(appThemeTitle, "theme", "look", "classic", "paper", "surfaces", "corners", "type") {
+                SettingsRow(icon = SfIcons.Appearance, title = appThemeTitle)
+                SegmentedControl(
+                    options = SHIPPED_THEMES.map { it.localizedLabel() },
+                    selectedIndex = SHIPPED_THEMES.indexOf(appTheme).coerceAtLeast(0),
+                    onSelect = { AppSettings.setAppTheme(SHIPPED_THEMES[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            // Three settings on top of the look. Each starts on "Theme", which
+            // is whatever the look asks for, so nothing moves until one is
+            // touched; each is read live by the theme, so none needs a restart.
+            val cornersTitle = stringResource(R.string.look_corners)
+            row(cornersTitle, "corner", "corners", "radius", "round", "cards", "bar") {
+                SettingsRow(icon = SfIcons.Appearance, title = cornersTitle)
+                SegmentedControl(
+                    options = LookCorners.entries.map { it.localizedLabel() },
+                    selectedIndex = LookCorners.entries.indexOf(lookCorners),
+                    onSelect = { AppSettings.setLookCorners(LookCorners.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val labelsTitle = stringResource(R.string.look_labels)
+            row(labelsTitle, "labels", "caps", "capitals", "section", "case") {
+                SettingsRow(icon = SfIcons.Font, title = labelsTitle)
+                SegmentedControl(
+                    options = LookLabels.entries.map { it.localizedLabel() },
+                    selectedIndex = LookLabels.entries.indexOf(lookLabels),
+                    onSelect = { AppSettings.setLookLabels(LookLabels.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val headingTitle = stringResource(R.string.look_heading)
+            row(headingTitle, "heading", "headings", "size", "text") {
+                SettingsRow(icon = SfIcons.Font, title = headingTitle)
+                SegmentedControl(
+                    options = LookTypeScale.entries.map { it.localizedLabel() },
+                    selectedIndex = LookTypeScale.entries.indexOf(lookTypeScale),
+                    onSelect = { AppSettings.setLookTypeScale(LookTypeScale.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val artShapeTitle = stringResource(R.string.art_shape)
+            row(artShapeTitle, "cover", "artwork", "square", "circle", "rounded") {
+                SettingsRow(icon = SfIcons.Appearance, title = artShapeTitle)
+                SegmentedControl(
+                    options = ArtShape.entries.map { it.localizedLabel() },
+                    selectedIndex = ArtShape.entries.indexOf(artShape),
+                    onSelect = { AppSettings.setArtShape(ArtShape.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val progressTitle = stringResource(R.string.progress_style)
+            row(progressTitle, "progress", "bar", "scrubber", "thick", "thin") {
+                SettingsRow(icon = SfIcons.Tune, title = progressTitle)
+                SegmentedControl(
+                    options = ProgressStyle.entries.map { it.localizedLabel() },
+                    selectedIndex = ProgressStyle.entries.indexOf(progressStyle),
+                    onSelect = { AppSettings.setProgressStyle(ProgressStyle.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
+                )
+            }
+            val tabLabelsTitle = stringResource(R.string.tab_labels)
+            row(tabLabelsTitle, "tabs", "labels", "bar", "glyphs") {
+                SettingsRow(
+                    icon = SfIcons.Appearance,
+                    title = tabLabelsTitle,
+                    trailing = {
+                        IosSwitch(
+                            checked = tabLabels,
+                            onCheckedChange = AppSettings::setTabLabels,
+                        )
+                    },
+                    onClick = { AppSettings.setTabLabels(!tabLabels) },
+                )
+            }
+            val appIconTitle = stringResource(R.string.app_icon)
+            row(appIconTitle, "icon", "launcher", "logo", "home screen", "app icon") {
+                AppIconPicker(title = appIconTitle)
+            }
             val fontTitle = stringResource(R.string.font)
             row(fontTitle, "typeface", "sf pro", "legacy") {
                 SettingsRow(
@@ -1180,6 +1420,31 @@ fun SettingsScreen(
                         )
                     },
                     onClick = { AppSettings.setReduceAnimation(!reduceAnimation) },
+                )
+            }
+            val highContrastTitle = stringResource(R.string.high_contrast)
+            row(highContrastTitle, "contrast", "sunlight", "accessibility") {
+                SettingsRow(
+                    icon = SfIcons.Appearance,
+                    title = highContrastTitle,
+                    subtitle = stringResource(R.string.high_contrast_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = highContrast,
+                            onCheckedChange = AppSettings::setHighContrast,
+                        )
+                    },
+                    onClick = { AppSettings.setHighContrast(!highContrast) },
+                )
+            }
+            val textSizeTitle = stringResource(R.string.text_size)
+            row(textSizeTitle, "text", "size", "font", "bigger", "accessibility") {
+                SettingsRow(icon = SfIcons.Font, title = textSizeTitle)
+                SegmentedControl(
+                    options = AppTextScale.entries.map { it.localizedLabel() },
+                    selectedIndex = AppTextScale.entries.indexOf(textScale),
+                    onSelect = { AppSettings.setTextScale(AppTextScale.entries[it]) },
+                    modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
                 )
             }
             val reduceDynamicBlurTitle = stringResource(R.string.reduce_dynamic_blur)
@@ -1417,6 +1682,23 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+
+        if (shows(SettingsCategory.LANGUAGES)) SearchableSettingsGroup(search, header = stringResource(R.string.language)) {
+            val appLanguageTitle = stringResource(R.string.app_language)
+            row(appLanguageTitle, "locale", "translate") {
+                val selectedLanguage = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
+                    ?: Locale.getDefault().toLanguageTag()
+                SettingsRow(
+                    icon = SfIcons.Language,
+                    title = appLanguageTitle,
+                    subtitle = stringResource(languageDisplayNameRes(selectedLanguage)),
+                    onClick = onAppLanguage,
+                )
+            }
+        }
+
+        if (shows(SettingsCategory.LANGUAGES)) SearchableSettingsGroup(search, header = stringResource(R.string.lyrics_and_translation)) {
             // This row replaced the old "Synced lyrics" switch, which is still
             // the setting that turns the lookup itself off. Someone who switched
             // that off before the change would be left without lyrics and no
@@ -1491,6 +1773,10 @@ fun SettingsScreen(
                         onClick = onTranslationLanguage,
                     )
                 }
+                val geminiKeyTitle = stringResource(R.string.gemini_key_title)
+                row(geminiKeyTitle, "gemini", "api key", "egyptian", "masri", "translate") {
+                    GeminiKeyRow(title = geminiKeyTitle)
+                }
             }
         }
 
@@ -1549,52 +1835,7 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.LOCAL_MUSIC)) SearchableSettingsGroup(search, header = stringResource(R.string.local_music)) {
-            val localMusicFolderTitle = stringResource(R.string.local_music_folder)
-            row(localMusicFolderTitle, "folder", "offline", "files") {
-                SettingsRow(
-                    icon = SfIcons.Folder,
-                    title = localMusicFolderTitle,
-                    subtitle = LocalMediaRepository.selectedFolderLabel(localMusicFolderUri)
-                        ?: stringResource(R.string.all_audio_folders),
-                    onClick = { localMusicFolderPicker.launch(null) },
-                )
-            }
-            if (localMusicFolderUri.isNotBlank()) {
-                val useAllAudioFoldersTitle = stringResource(R.string.use_all_audio_folders)
-                row(useAllAudioFoldersTitle, "folder") {
-                    SettingsRow(
-                        icon = SfIcons.LibraryMusic,
-                        title = useAllAudioFoldersTitle,
-                        subtitle = stringResource(R.string.use_all_audio_folders_subtitle),
-                        onClick = { AppSettings.setLocalMusicFolderUri("") },
-                    )
-                }
-            }
-            val filterNonMusicAudioTitle = stringResource(R.string.filter_non_music_audio)
-            row(filterNonMusicAudioTitle, "podcast", "recording") {
-                SettingsRow(
-                    icon = SfIcons.FilterAlt,
-                    title = filterNonMusicAudioTitle,
-                    subtitle = stringResource(R.string.filter_non_music_audio_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = filterNonMusicAudio,
-                            onCheckedChange = AppSettings::setFilterNonMusicAudio,
-                        )
-                    },
-                    onClick = { AppSettings.setFilterNonMusicAudio(!filterNonMusicAudio) },
-                )
-            }
-        }
-
-        val cacheUnlimited = cacheLimitBytes == AppSettings.UNLIMITED_CACHE_LIMIT_BYTES
-        // The slider's last stop, one step past the largest fixed size, is
-        // "Unlimited" — see [AppSettings.setAudioCacheLimitBytes].
-        val cacheLimitMb = if (cacheUnlimited) CACHE_UNLIMITED_STOP_MB else (cacheLimitBytes / (1024 * 1024)).toInt()
-        val unlimitedLabel = stringResource(R.string.song_cache_unlimited)
-        val cacheLimitLabel = if (cacheUnlimited) unlimitedLabel else formatCacheSize(cacheLimitMb)
-        if (shows(SettingsCategory.STORAGE)) SearchableSettingsGroup(search, header = stringResource(R.string.storage)) {
+        if (shows(SettingsCategory.LIBRARY)) SearchableSettingsGroup(search, header = stringResource(R.string.storage)) {
             val showCacheFolderTitle = stringResource(R.string.show_cache_folder)
             row(showCacheFolderTitle, "cache", "cached songs", "library", "folder") {
                 SettingsRow(
@@ -1641,11 +1882,23 @@ fun SettingsScreen(
                 )
             }
             val clearImageCacheTitle = stringResource(R.string.clear_image_cache)
+            // How much artwork is on disk, read once when the row is first drawn
+            // rather than on every frame; the row is the only thing that shows
+            // it, and it changes only when the cache is cleared.
+            val artworkCacheMb = remember(clearImageCacheTitle) {
+                runCatching {
+                    (SingletonImageLoader.get(context).diskCache?.size ?: 0L) / (1024L * 1024L)
+                }.getOrDefault(0L)
+            }
             row(clearImageCacheTitle, "cache", "artwork", "free space") {
                 SettingsRow(
                     icon = SfIcons.DeleteSweep,
                     title = clearImageCacheTitle,
-                    subtitle = stringResource(R.string.clear_image_cache_subtitle),
+                    subtitle = if (artworkCacheMb > 0) {
+                        stringResource(R.string.image_cache_size, artworkCacheMb)
+                    } else {
+                        stringResource(R.string.clear_image_cache_subtitle)
+                    },
                     onClick = {
                         val loader = SingletonImageLoader.get(context)
                         loader.memoryCache?.clear()
@@ -1667,7 +1920,7 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.YOUR_DATA)) SearchableSettingsGroup(search, header = stringResource(R.string.your_data)) {
+        if (shows(SettingsCategory.LIBRARY)) SearchableSettingsGroup(search, header = stringResource(R.string.your_data)) {
             val replayTitle = stringResource(R.string.replay)
             row(replayTitle, "stats", "history", "wrapped") {
                 SettingsRow(
@@ -1877,79 +2130,19 @@ fun SettingsScreen(
                     onClick = { AppSettings.setShowNerdStats(!nerdStats) },
                 )
             }
-            val appIconTitle = stringResource(R.string.app_icon)
-            row(appIconTitle, "icon", "launcher", "logo") {
-                var selectedIcon by remember { mutableStateOf(AppIcon.current(context)) }
-                SettingsRow(icon = SfIcons.Apps, title = appIconTitle)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(start = ROW_INSET, end = ROW_INSET, bottom = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    AppIcon.entries.forEach { option ->
-                        val selected = option == selectedIcon
-                        Column(
-                            modifier = Modifier
-                                .width(84.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable {
-                                    selectedIcon = option
-                                    AppIcon.apply(context, option)
-                                }
-                                .padding(vertical = 6.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                        ) {
-                            // A glass foreground holds the finished icon in its own shape on the
-                            // central 72 of 108 dp: scaled 1.5× it fills the tile as designed.
-                            // Only the default goes through an adaptive mask.
-                            val preview = option.previewRes
-                            if (preview == null) {
-                                AndroidView(
-                                    factory = { ctx ->
-                                        android.widget.ImageView(ctx).apply { setImageResource(option.iconRes) }
-                                    },
-                                    modifier = Modifier
-                                        .size(68.dp)
-                                        .clip(RoundedCornerShape(22.dp)),
-                                )
-                            } else {
-                                Image(
-                                    painter = painterResource(preview),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .size(68.dp)
-                                        .scale(1.5f),
-                                )
-                            }
-                            Text(
-                                text = stringResource(option.labelRes),
-                                textAlign = TextAlign.Center,
-                                maxLines = 2,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (selected) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                modifier = Modifier.padding(top = 6.dp),
-                            )
-                        }
-                    }
-                }
-            }
         }
 
-        if (shows(SettingsCategory.LANGUAGE)) SearchableSettingsGroup(search, header = stringResource(R.string.language)) {
-            val appLanguageTitle = stringResource(R.string.app_language)
-            row(appLanguageTitle, "locale", "translate") {
-                val selectedLanguage = AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag()
-                    ?: Locale.getDefault().toLanguageTag()
+
+        if (section == SettingsCategory.ABOUT) {
+            SettingsGroup {
+                SettingsRow(icon = SfIcons.Extension, title = "Bocchi", subtitle = version.orEmpty())
+                RowDivider()
+                AppUpdateRows(current = version.orEmpty())
+                RowDivider()
                 SettingsRow(
-                    icon = SfIcons.Language,
-                    title = appLanguageTitle,
-                    subtitle = stringResource(languageDisplayNameRes(selectedLanguage)),
-                    onClick = onAppLanguage,
+                    icon = Icons.Rounded.Info,
+                    title = stringResource(R.string.settings_license),
+                    subtitle = stringResource(R.string.settings_license_value),
                 )
             }
         }
@@ -1964,17 +2157,7 @@ fun SettingsScreen(
         // the whole list, so it goes when the list is narrowed to a few rows.
         if (section == null && searchQuery.isBlank()) {
         Text(
-            text = buildAnnotatedString {
-                append("Bocchi $version\n")
-                val linkStyles = TextLinkStyles(
-                    style = SpanStyle(
-                        color = MaterialTheme.colorScheme.primary,
-                        textDecoration = TextDecoration.Underline,
-                    ),
-                )
-                append("based on ")
-                append("BitChord (GPLv3)")
-            },
+            text = "Bocchi $version",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
@@ -2324,6 +2507,108 @@ private fun DownloadQuality.localizedLabel(): String = stringResource(
         DownloadQuality.STANDARD -> R.string.standard
         DownloadQuality.HIGH -> R.string.high
         DownloadQuality.LOSSLESS -> R.string.lossless
+    },
+)
+
+/** The looks that are built and ready to offer, in the order they are shown. */
+private val SHIPPED_THEMES = listOf(AppTheme.CLASSIC, AppTheme.PAPER, AppTheme.GLASS, AppTheme.POSTER)
+
+@Composable
+private fun AppTheme.localizedLabel(): String = stringResource(
+    when (this) {
+        AppTheme.CLASSIC -> R.string.app_theme_classic
+        AppTheme.PAPER -> R.string.app_theme_paper
+        AppTheme.GLASS -> R.string.app_theme_glass
+        AppTheme.POSTER -> R.string.app_theme_poster
+    },
+)
+
+@Composable
+private fun ArtShape.localizedLabel(): String = stringResource(
+    when (this) {
+        ArtShape.SQUARE -> R.string.art_shape_square
+        ArtShape.ROUNDED -> R.string.art_shape_rounded
+        ArtShape.CIRCLE -> R.string.art_shape_circle
+    },
+)
+
+@Composable
+private fun ProgressStyle.localizedLabel(): String = stringResource(
+    when (this) {
+        ProgressStyle.THIN -> R.string.progress_style_thin
+        ProgressStyle.THICK -> R.string.progress_style_thick
+    },
+)
+
+@Composable
+private fun MiniPlayerTap.localizedLabel(): String = stringResource(
+    when (this) {
+        MiniPlayerTap.PLAYER -> R.string.mini_player_tap_player
+        MiniPlayerTap.PLAY_PAUSE -> R.string.mini_player_tap_play
+    },
+)
+
+@Composable
+private fun NotificationButtons.localizedLabel(): String = stringResource(
+    when (this) {
+        NotificationButtons.BOTH -> R.string.notification_buttons_both
+        NotificationButtons.FAVORITE -> R.string.notification_buttons_favorite
+        NotificationButtons.NONE -> R.string.notification_buttons_none
+    },
+)
+
+@Composable
+private fun StartScreen.localizedLabel(): String = stringResource(
+    when (this) {
+        StartScreen.HOME -> R.string.start_screen_home
+        StartScreen.LIBRARY -> R.string.start_screen_library
+    },
+)
+
+@Composable
+private fun ShortTrackFilter.localizedLabel(): String = stringResource(
+    when (this) {
+        ShortTrackFilter.OFF -> R.string.off
+        ShortTrackFilter.UNDER_30 -> R.string.hide_short_tracks_30
+        ShortTrackFilter.UNDER_60 -> R.string.hide_short_tracks_60
+    },
+)
+
+@Composable
+private fun AppTextScale.localizedLabel(): String = stringResource(
+    when (this) {
+        AppTextScale.SMALL -> R.string.text_size_small
+        AppTextScale.DEFAULT -> R.string.text_size_default
+        AppTextScale.LARGE -> R.string.text_size_large
+        AppTextScale.LARGER -> R.string.text_size_larger
+    },
+)
+
+@Composable
+private fun LookCorners.localizedLabel(): String = stringResource(
+    when (this) {
+        LookCorners.THEME -> R.string.look_theme
+        LookCorners.SMALL -> R.string.look_small
+        LookCorners.MEDIUM -> R.string.look_medium
+        LookCorners.LARGE -> R.string.look_large
+    },
+)
+
+@Composable
+private fun LookLabels.localizedLabel(): String = stringResource(
+    when (this) {
+        LookLabels.THEME -> R.string.look_theme
+        LookLabels.CAPS -> R.string.look_caps
+        LookLabels.NORMAL -> R.string.look_normal
+    },
+)
+
+@Composable
+private fun LookTypeScale.localizedLabel(): String = stringResource(
+    when (this) {
+        LookTypeScale.THEME -> R.string.look_theme
+        LookTypeScale.SMALLER -> R.string.look_smaller
+        LookTypeScale.LARGER -> R.string.look_larger
     },
 )
 
@@ -3131,30 +3416,28 @@ internal fun SegmentedControl(
  * they stay on the main page, where they always were.
  */
 enum class SettingsCategory(@param:StringRes val title: Int) {
-    DOWNLOADS(R.string.downloads),
     PLAYBACK(R.string.playback),
-    CONTENT_PREFERENCES(R.string.content_preferences),
+    AUDIO(R.string.settings_audio),
+    LIBRARY(R.string.library),
+    SERVICES(R.string.settings_services),
+    LANGUAGES(R.string.settings_languages),
     APPEARANCE(R.string.appearance),
     PERFORMANCE(R.string.performance),
-    LOCAL_MUSIC(R.string.local_music),
-    STORAGE(R.string.storage),
-    YOUR_DATA(R.string.your_data),
     MISCELLANEOUS(R.string.miscellaneous),
-    LANGUAGE(R.string.language),
+    ABOUT(R.string.settings_about),
     ;
 
     val icon: ImageVector
         get() = when (this) {
-            DOWNLOADS -> SfIcons.Download
             PLAYBACK -> SfIcons.PlayCircle
-            CONTENT_PREFERENCES -> SfIcons.Video
+            AUDIO -> SfIcons.GraphicEq
+            LIBRARY -> SfIcons.LibraryMusic
+            SERVICES -> SfIcons.Extension
+            LANGUAGES -> SfIcons.Language
             APPEARANCE -> SfIcons.Appearance
             PERFORMANCE -> SfIcons.Performance
-            LOCAL_MUSIC -> SfIcons.LibraryMusic
-            STORAGE -> SfIcons.Storage
-            YOUR_DATA -> SfIcons.YourData
             MISCELLANEOUS -> SfIcons.Miscellaneous
-            LANGUAGE -> SfIcons.Language
+            ABOUT -> Icons.Rounded.Info
         }
 }
 
@@ -3384,5 +3667,334 @@ private fun soundPresetLabel(preset: Int): String = when (preset) {
     SoundPresets.VOCAL -> stringResource(R.string.sound_preset_vocal)
     SoundPresets.NIGHT -> stringResource(R.string.sound_preset_night)
     SoundPresets.KARAOKE -> stringResource(R.string.sound_preset_karaoke)
+    SoundPresets.BRIGHT -> stringResource(R.string.sound_preset_bright)
+    SoundPresets.WARM -> stringResource(R.string.sound_preset_warm)
+    SoundPresets.WIDE -> stringResource(R.string.sound_preset_wide)
+    SoundPresets.MONO -> stringResource(R.string.sound_preset_mono)
+    SoundPresets.LOFI -> stringResource(R.string.sound_preset_lofi)
+    SoundPresets.NOISY -> stringResource(R.string.sound_preset_noisy)
     else -> stringResource(R.string.sound_preset_off)
+}
+
+
+/**
+ * The pasted Gemini API key for the Egyptian lyric translation.
+ *
+ * Saved straight into [GeminiKeyStore] (encrypted, no plaintext fallback) and
+ * never read back into a text field: after saving, the row and the dialog show
+ * only the last four characters. "Test key" makes one real call and shows the
+ * exact error the service returned. With no key the free endpoint is used.
+ */
+@Composable
+private fun GeminiKeyRow(title: String) {
+    var open by remember { mutableStateOf(false) }
+    var hint by remember { mutableStateOf(com.bocchi.player.auth.GeminiKeyStore.hint()) }
+    SettingsRow(
+        icon = SfIcons.Translate,
+        title = title,
+        subtitle = hint?.let { stringResource(R.string.gemini_key_saved, it) }
+            ?: stringResource(R.string.gemini_key_none),
+        trailing = { Chevron() },
+        onClick = { open = true },
+    )
+    if (!open) return
+    var input by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val savedMsg = stringResource(R.string.gemini_key_saved_ok)
+    val failedMsg = stringResource(R.string.gemini_key_save_failed)
+    val clearedMsg = stringResource(R.string.gemini_key_cleared)
+    val testingMsg = stringResource(R.string.gemini_key_testing)
+    val workedMsg = stringResource(R.string.gemini_key_works)
+    val noKeyMsg = stringResource(R.string.gemini_key_nothing_to_test)
+    AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(title) },
+        text = {
+            androidx.compose.foundation.layout.Column {
+                Text(stringResource(R.string.gemini_key_explainer), style = MaterialTheme.typography.bodyMedium)
+                androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    singleLine = true,
+                    label = { Text(hint ?: stringResource(R.string.gemini_key_field)) },
+                    visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                        keyboardType = androidx.compose.ui.text.input.KeyboardType.Password,
+                    ),
+                )
+                if (status.isNotEmpty()) {
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+                    Text(status, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            Row {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        // Tests what was typed, or the saved key when nothing is typed.
+                        val key = input.trim().ifEmpty { com.bocchi.player.auth.GeminiKeyStore.get().orEmpty() }
+                        if (key.isEmpty()) {
+                            status = noKeyMsg
+                        } else {
+                            busy = true
+                            status = testingMsg
+                            scope.launch {
+                                val result = LyricsTranslation.testGeminiKey(key)
+                                status = if (result == "OK") workedMsg else result
+                                busy = false
+                            }
+                        }
+                    },
+                ) { Text(stringResource(R.string.gemini_key_test)) }
+                TextButton(
+                    enabled = !busy && input.isNotBlank(),
+                    onClick = {
+                        if (com.bocchi.player.auth.GeminiKeyStore.save(input)) {
+                            input = ""
+                            hint = com.bocchi.player.auth.GeminiKeyStore.hint()
+                            status = savedMsg
+                        } else {
+                            status = failedMsg
+                        }
+                    },
+                ) { Text(stringResource(R.string.gemini_key_save)) }
+            }
+        },
+        dismissButton = {
+            Row {
+                if (hint != null) {
+                    TextButton(
+                        onClick = {
+                            com.bocchi.player.auth.GeminiKeyStore.clear()
+                            hint = null
+                            status = clearedMsg
+                        },
+                    ) { Text(stringResource(R.string.gemini_key_clear)) }
+                }
+                TextButton(onClick = { open = false }) { Text(stringResource(R.string.close)) }
+            }
+        },
+    )
+}
+
+
+private fun ColorTheme.labelRes(): Int = when (this) {
+    ColorTheme.BOCCHI -> R.string.color_theme_bocchi
+    ColorTheme.CLASSIC -> R.string.color_theme_classic
+    ColorTheme.AMOLED -> R.string.color_theme_amoled
+    ColorTheme.OCEAN -> R.string.color_theme_ocean
+    ColorTheme.FOREST -> R.string.color_theme_forest
+    ColorTheme.ROSE -> R.string.color_theme_rose
+    ColorTheme.SUNSET -> R.string.color_theme_sunset
+    ColorTheme.SPOTIFY -> R.string.color_theme_spotify
+    ColorTheme.APPLE -> R.string.color_theme_apple
+    ColorTheme.YTMUSIC -> R.string.color_theme_ytmusic
+    ColorTheme.VINYL -> R.string.color_theme_vinyl
+    ColorTheme.IPOD -> R.string.color_theme_ipod
+    ColorTheme.CUSTOM -> R.string.color_theme_custom
+}
+
+/**
+ * The colour theme row: a swatch per theme and, for Custom, a hue slider.
+ * The swatch shows the accent the theme paints in dark mode; AMOLED shows
+ * black with an outline so it still reads on a black card.
+ */
+@Composable
+private fun ColorThemePicker(title: String) {
+    val selected by AppSettings.colorTheme.collectAsStateWithLifecycle()
+    val hue by AppSettings.customHue.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = SfIcons.Appearance,
+        title = title,
+        subtitle = stringResource(selected.labelRes()),
+    )
+    ColorTheme.entries.chunked(6).forEach { rowThemes ->
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            rowThemes.forEach { theme ->
+                val label = stringResource(theme.labelRes())
+                val scheme = com.bocchi.player.ui.theme.colorSchemeFor(theme, true, hue)
+                // The accent in the middle of the theme's own dark background, so a
+                // look-alike reads as a palette and not as one more colour dot.
+                val ground = when (theme) {
+                    ColorTheme.AMOLED -> Color.Black
+                    ColorTheme.SPOTIFY, ColorTheme.APPLE, ColorTheme.YTMUSIC,
+                    ColorTheme.VINYL, ColorTheme.IPOD -> scheme.background
+                    else -> scheme.primary
+                }
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(ground)
+                        .border(
+                            width = if (theme == selected) 3.dp else 1.dp,
+                            color = if (theme == selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                            shape = CircleShape,
+                        )
+                        .semantics { contentDescription = label }
+                        .clickable { AppSettings.setColorTheme(theme) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (ground != scheme.primary) {
+                        Box(Modifier.size(16.dp).clip(CircleShape).background(scheme.primary))
+                    }
+                }
+            }
+        }
+    }
+    if (selected == ColorTheme.CUSTOM) {
+        Slider(
+            value = hue,
+            onValueChange = AppSettings::setCustomHue,
+            valueRange = 0f..360f,
+            modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 8.dp),
+        )
+    }
+    if (selected == ColorTheme.AMOLED) {
+        Text(
+            text = stringResource(R.string.color_theme_amoled_note),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
+        )
+    }
+}
+
+
+/**
+ * The home-screen icon row: one tile per colour, drawn as the icon itself — the
+ * tile colour with the mark on it, at the same share of the square a launcher
+ * gives it — so what is tapped is what the launcher will show.
+ *
+ * The picker writes the launcher alias, not a picture inside the app, so the
+ * note under it is the honest warning: some launchers drop the icon for a moment
+ * while they rebuild their list, and a few close the app to do it.
+ */
+@Composable
+private fun AppIconPicker(title: String) {
+    val context = LocalContext.current
+    val selected by AppSettings.appIcon.collectAsStateWithLifecycle()
+    SettingsRow(
+        icon = SfIcons.Appearance,
+        title = title,
+        subtitle = stringResource(selected.labelRes),
+    )
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        AppIcon.entries.forEach { icon ->
+            val label = stringResource(icon.labelRes)
+            val shape = RoundedCornerShape(13.dp)
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(shape)
+                    .background(colorResource(icon.tileRes))
+                    .border(
+                        width = if (icon == selected) 3.dp else 1.dp,
+                        color = if (icon == selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline,
+                        shape = shape,
+                    )
+                    .semantics { contentDescription = label }
+                    .clickable { AppSettings.setAppIcon(context, icon) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(icon.markRes),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+    }
+    Text(
+        text = stringResource(R.string.app_icon_note),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = ROW_INSET, end = ROW_INSET, bottom = 12.dp),
+    )
+}
+
+
+/**
+ * About: check GitHub Releases for a newer build, then download (with
+ * progress, size and SHA-256 verified by [AppUpdateChecker]) and hand the APK
+ * to Android's installer. Same code as the launch reminder and the top-bar
+ * icon; this is the on-demand version.
+ */
+@Composable
+private fun AppUpdateRows(current: String) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val available by AppUpdateChecker.available.collectAsStateWithLifecycle()
+    val download by AppUpdateChecker.download.collectAsStateWithLifecycle()
+    var checking by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<AppUpdateChecker.CheckResult?>(null) }
+
+    val subtitle = when {
+        checking -> stringResource(R.string.update_checking)
+        available != null -> stringResource(R.string.update_current_latest, current, available?.version.orEmpty())
+        result is AppUpdateChecker.CheckResult.UpToDate -> stringResource(R.string.update_up_to_date, current)
+        result is AppUpdateChecker.CheckResult.Failed -> stringResource(R.string.update_check_failed)
+        else -> stringResource(R.string.update_current_only, current)
+    }
+    SettingsRow(
+        icon = Icons.Rounded.Info,
+        title = stringResource(R.string.update_check),
+        subtitle = subtitle,
+        enabled = !checking,
+        onClick = {
+            checking = true
+            scope.launch {
+                result = AppUpdateChecker.check()
+                checking = false
+            }
+        },
+    )
+    val info = available ?: return
+    RowDivider()
+    val state = download
+    val hasApk = info.apkUrl != null
+    SettingsRow(
+        icon = SfIcons.Download,
+        title = when (state) {
+            is AppUpdateChecker.DownloadState.Ready -> stringResource(R.string.update_install, info.version)
+            is AppUpdateChecker.DownloadState.Downloading -> stringResource(R.string.update_cancel_download)
+            else -> stringResource(R.string.update_action, info.version)
+        },
+        subtitle = when (state) {
+            is AppUpdateChecker.DownloadState.Ready -> stringResource(R.string.update_ready_hint)
+            is AppUpdateChecker.DownloadState.Downloading ->
+                stringResource(R.string.update_downloading, (state.fraction * 100).toInt())
+            is AppUpdateChecker.DownloadState.Failed -> state.message
+            else -> if (hasApk) stringResource(R.string.update_hint) else stringResource(R.string.update_no_apk)
+        },
+        onClick = {
+            when (state) {
+                is AppUpdateChecker.DownloadState.Ready -> AppUpdateChecker.installApk(context, state.file)
+                is AppUpdateChecker.DownloadState.Downloading -> AppUpdateChecker.cancelDownload()
+                else -> if (hasApk) {
+                    AppUpdateChecker.resetDownload()
+                    scope.launch { AppUpdateChecker.downloadApk(context) }
+                } else {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.releaseUrl)))
+                }
+            }
+        },
+    )
+    if (state is AppUpdateChecker.DownloadState.Downloading) {
+        androidx.compose.material3.LinearProgressIndicator(
+            progress = { state.fraction },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        )
+    }
 }

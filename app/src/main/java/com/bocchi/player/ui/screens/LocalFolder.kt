@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Favorite
@@ -38,7 +39,10 @@ import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -117,6 +121,11 @@ class LocalFolder(
     val state: LocalFolderState,
     /** The running order, from the top bar's sort menu. */
     val sort: LocalMusicSort,
+    /**
+     * Sets that order from the control on the page itself, beside the tabs.
+     * Null on a folder that has no order to choose, which hides the control.
+     */
+    val onSortChange: ((LocalMusicSort) -> Unit)? = null,
     val viewType: LibraryViewType,
     /** Downloads only: the releases those files were asked for as — see [LocalGroups.albumsOf]. */
     val collections: List<DownloadedCollection> = emptyList(),
@@ -281,12 +290,20 @@ internal fun LazyListScope.localFolderItems(
 ) {
     val tabs = folder.tabs
     item(key = "folder-tabs") {
-        SegmentedControl(
-            options = tabs.map { it.label() },
-            selectedIndex = tabs.indexOf(state.tab).coerceAtLeast(0),
-            onSelect = { state.tab = tabs[it] },
-            modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 14.dp),
-        )
+        Column {
+            // The order the tracks are read in, on the page rather than only
+            // behind the top bar's sheet: it changes what the list says, so it
+            // belongs beside the list's own tabs.
+            folder.onSortChange?.let { change ->
+                FolderSortRow(sort = folder.sort, onSortChange = change)
+            }
+            SegmentedControl(
+                options = tabs.map { it.label() },
+                selectedIndex = tabs.indexOf(state.tab).coerceAtLeast(0),
+                onSelect = { state.tab = tabs[it] },
+                modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 14.dp),
+            )
+        }
     }
 
     // Ahead of the list rather than in the top bar: making a playlist is the
@@ -972,6 +989,57 @@ private val DESTRUCTIVE = Color(0xFFFF453A)
  * line for the control and the count beside it, and "Alphabetical (A to Z)"
  * wrapped itself letter by letter down the right edge in Arabic.
  */
+/**
+ * The folder page's own sort control: the order in force, and the four orders
+ * to pick from, in the same words the Local Music list uses. It writes the one
+ * app-wide setting, so the choice holds after a relaunch and follows the person
+ * to the list they came from.
+ */
+@Composable
+private fun FolderSortRow(sort: LocalMusicSort, onSortChange: (LocalMusicSort) -> Unit) {
+    var pick by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Spacer(Modifier.weight(1f))
+        Box {
+            TextButton(onClick = { pick = true }) {
+                Icon(
+                    Icons.Rounded.Sort,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = sort.compactLabel(),
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Icon(
+                    Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+            DropdownMenu(expanded = pick, onDismissRequest = { pick = false }) {
+                LocalMusicSort.entries.forEach { option ->
+                    DropdownMenuItem(
+                        text = { Text(option.localizedLabel()) },
+                        onClick = {
+                            pick = false
+                            onSortChange(option)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun LocalMusicSort.compactLabel(): String = when (this) {
     LocalMusicSort.TITLE_ASC -> stringResource(R.string.sort_compact_title_asc)

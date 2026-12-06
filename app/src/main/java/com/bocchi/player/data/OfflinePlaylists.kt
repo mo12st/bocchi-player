@@ -110,6 +110,36 @@ object OfflinePlaylists {
     }
 
     /** A new, empty playlist — or one holding [songs], when it was made to take them. */
+    /**
+     * Drops the rows whose file is no longer on the device.
+     *
+     * A playlist stores a copy of each song it holds, and a like is keyed by
+     * the file's own content URI. Neither can notice a file that was deleted,
+     * so without this a playlist keeps rows that play nothing and the Liked
+     * page keeps hearts for songs that are gone. Called after a scan, with the
+     * URIs that scan actually found.
+     *
+     * Refuses an empty set on purpose: a scan that returned nothing is a
+     * permission that was not granted or a folder that could not be read, not
+     * proof that every file went away, and wiping a person's playlists on it
+     * would be the worst bug in the app.
+     */
+    fun reconcile(presentUris: Set<String>) {
+        if (presentUris.isEmpty()) return
+        val before = _playlists.value
+        val after = before.map { playlist ->
+            val kept = playlist.songs.filter { song ->
+                val uri = song.localUri ?: return@filter true
+                uri in presentUris
+            }
+            if (kept.size == playlist.songs.size) playlist else playlist.copy(songs = kept)
+        }
+        if (after != before) {
+            _playlists.value = after
+            publish(after)
+        }
+    }
+
     fun create(title: String, songs: List<Song> = emptyList()): OfflinePlaylist {
         val playlist = OfflinePlaylist(
             id = "p" + System.currentTimeMillis().toString(36),

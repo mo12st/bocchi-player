@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
@@ -86,6 +87,13 @@ fun AlphabetIndex(
     modifier: Modifier = Modifier,
     /** How many songs the list holds, so the last letter knows where it ends. */
     songCount: Int = -1,
+    /**
+     * The height the strip has to live in. Rows are 13dp while they fit; a
+     * library with more letters than that squeezes them, down to a floor, so
+     * the strip never grows past the space it was given and never rides up over
+     * the page's header or its tabs.
+     */
+    maxHeight: Dp = Dp.Infinity,
 ) {
     if (letters.isEmpty()) return
     val scope = rememberCoroutineScope()
@@ -218,6 +226,14 @@ fun AlphabetIndex(
                         }
                     },
             ) {
+                // 13dp a letter while the strip has the room; squeezed to fit
+                // the height it was given when it does not, never below 10dp.
+                val rowHeight = if (maxHeight.isFinite()) {
+                    ((maxHeight - 10.dp) / letters.size).coerceIn(10.dp, 13.dp)
+                } else {
+                    13.dp
+                }
+                val letterSize = if (rowHeight < 12.dp) 9.sp else 10.sp
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     modifier = Modifier.padding(vertical = 5.dp),
@@ -227,13 +243,13 @@ fun AlphabetIndex(
                         Box(
                             modifier = Modifier
                                 .width(26.dp)
-                                .height(13.dp),
+                                .height(rowHeight),
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(
                                 text = letter,
-                                fontSize = 10.sp,
-                                lineHeight = 13.sp,
+                                fontSize = letterSize,
+                                lineHeight = rowHeight,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
                                 textAlign = TextAlign.Center,
                                 color = if (active) {
@@ -321,16 +337,22 @@ fun BoxScope.AlphabetStripOverlay(
     songOffset: Int,
     listState: LazyListState,
     bottomInset: Dp,
+    /** Clear of the page's own header and tabs, which the strip must never ride over. */
+    topInset: Dp = 0.dp,
 ) {
     val (letters, starts) = androidx.compose.runtime.remember(songs) { songs.alphabetIndex() }
     val show = visible && letters.size > 1
+    // The space left between the two insets, which the strip is not allowed to
+    // grow past however many letters the list has.
+    val screen = LocalConfiguration.current.screenHeightDp.dp
+    val room = (screen - topInset - bottomInset).coerceAtLeast(120.dp)
     AnimatedVisibility(
         visible = show,
         modifier = Modifier
             .align(
                 if (LocalLayoutDirection.current == LayoutDirection.Rtl) Alignment.BottomStart else Alignment.BottomEnd,
             )
-            .absolutePadding(right = 8.dp, bottom = bottomInset),
+            .absolutePadding(top = topInset, right = 8.dp, bottom = bottomInset),
         enter = fadeIn(tween(170)) + slideInHorizontally(tween(190)) { it / 2 },
         exit = fadeOut(tween(150)) + slideOutHorizontally(tween(170)) { it / 2 },
     ) {
@@ -340,6 +362,7 @@ fun BoxScope.AlphabetStripOverlay(
             songOffset = songOffset,
             listState = listState,
             songCount = songs.size,
+            maxHeight = room,
         )
     }
 }

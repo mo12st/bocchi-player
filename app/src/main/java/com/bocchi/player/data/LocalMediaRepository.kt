@@ -352,7 +352,13 @@ object LocalMediaRepository {
         } else {
             songs
         }
-        canonicalArtists(extraLocalMusic?.invoke(context, kept) ?: kept)
+        val found = canonicalArtists(extraLocalMusic?.invoke(context, kept) ?: kept)
+        // The playlists and the likes made from these files are keyed by the
+        // file's own content URI, so a scan is the only thing that can tell
+        // which of those rows still point at something. Skipped when the scan
+        // came back empty, which is a permission or a folder, not a deletion.
+        runCatching { OfflinePlaylists.reconcile(found.mapNotNull { it.localUri }.toSet()) }
+        found
     }
 
     private val AUDIO_PROJECTION = arrayOf(

@@ -70,6 +70,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -924,12 +925,23 @@ fun DetailScreen(
             if (isArtist) aboutItem()
         }
 
+                // The strip belongs to the list, not to the page: while the
+                // header and the tabs are still on screen the strip has no
+                // business over them, so it arrives once the header has
+                // scrolled away, and it is held between a top and a bottom
+                // inset so it cannot ride up over either.
+                val headerScrolledAway by remember(listState) {
+                    derivedStateOf {
+                        listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0
+                    }
+                }
                 AlphabetStripOverlay(
-                    visible = stripShowing,
+                    visible = stripShowing && headerScrolledAway,
                     songs = queue,
                     songOffset = songItemOffset,
                     listState = listState,
                     bottomInset = contentPadding.calculateBottomPadding() + 16.dp,
+                    topInset = topBarContentPadding() + 8.dp,
                 )
 
                 if (folder != null && folderState != null && folderState.selecting) {
@@ -955,6 +967,42 @@ fun DetailScreen(
 }
 }
 }
+
+/**
+ * A folder's sleeve, made of what is inside it: one cover when the folder is
+ * one album, two halves when there are two, and a four-tile mosaic past that.
+ * The tiles sit a hair apart over the page's own surface colour, so the seams
+ * read as a grid rather than as a picture cut up, and the sleeve's own border
+ * and corner still frame the whole thing.
+ */
+@Composable
+private fun FolderMosaic(urls: List<String>, base: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    val tiles = when {
+        urls.size == 1 -> urls
+        urls.size == 2 -> urls
+        else -> List(4) { urls[it % urls.size] }
+    }
+    val columns = if (tiles.size == 1) 1 else 2
+    Column(modifier = modifier.background(base)) {
+        tiles.chunked(columns).forEach { row ->
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                row.forEach { url ->
+                    AsyncImage(
+                        model = url.artworkAt(HEADER_ART_PX),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .padding(if (columns == 1) 0.dp else 1.dp),
+                    )
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
 
 /**
  * An album or playlist, laid out as Apple Music does: the sleeve framed in the
@@ -1076,12 +1124,24 @@ private fun ReleaseHeader(
             // real one is still on its way, so a loading cover doesn't flash
             // a glyph first.
             if (page.thumbnailUrl == null || artFailed) {
-                CoverPlaceholder(
-                    icon = page.placeholderIcon(),
-                    base = palette.elevated,
-                    tint = palette.onBackgroundVariant,
-                    modifier = Modifier.matchParentSize(),
-                )
+                // A folder of files has no cover of its own, but its songs carry
+                // the sleeves of the albums they came off. Those, laid as a
+                // mosaic, say what is inside far better than a folder glyph —
+                // and the single cover stands in for the whole folder when the
+                // folder is one album.
+                val mosaic = remember(songs) {
+                    songs.mapNotNull { it.thumbnailUrl?.takeIf(String::isNotBlank) }.distinct()
+                }
+                if (page.browseId.startsWith("local:") && mosaic.isNotEmpty()) {
+                    FolderMosaic(urls = mosaic, base = palette.elevated, modifier = Modifier.matchParentSize())
+                } else {
+                    CoverPlaceholder(
+                        icon = page.placeholderIcon(),
+                        base = palette.elevated,
+                        tint = palette.onBackgroundVariant,
+                        modifier = Modifier.matchParentSize(),
+                    )
+                }
             }
             AsyncImage(
                 model = page.thumbnailUrl.artworkAt(HEADER_ART_PX),

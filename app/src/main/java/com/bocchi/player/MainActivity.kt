@@ -3505,6 +3505,10 @@ private fun BocchiApp(
                                         )
                                     },
                                     sort = folderSortOf(page.browseId),
+                                    // The page's own sort control writes the one
+                                    // app-wide order, so the choice holds across a
+                                    // relaunch and matches the list it came from.
+                                    onSortChange = AppSettings::setLocalMusicSort,
                                     viewType = folderViewTypeOf(page.browseId),
                                     collections = downloadCollections,
                                     selectable = isDownloads || isCache,

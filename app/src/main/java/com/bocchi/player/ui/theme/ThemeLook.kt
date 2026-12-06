@@ -109,17 +109,22 @@ fun lookFor(theme: AppTheme): ThemeLook = when (theme) {
         shapes = GlassShapes,
     )
 
-    // Poster: hard corners, a black card on paper, one loud accent, big tight
-    // headings.
+    // Poster: hard corners, black hairlines, one loud accent, big tight headings.
+    //
+    // The cards are a warm light grey rather than black. Black cards on a paper
+    // page left every muted line outside a card — the section labels and the
+    // subtitles — too faint to read on the page, because one scheme cannot be
+    // dark for the page and light for the card at the same time. The poster
+    // character is in the corners, the rules and the type, and it survives.
     AppTheme.POSTER -> ThemeLook(
         theme = AppTheme.POSTER,
         dark = false,
         background = Color(0xFFF2F2EF),
-        surface = Color(0xFF111111),
-        surfaceVariant = Color(0xFF111111),
+        surface = Color(0xFFE9E6DF),
+        surfaceVariant = Color(0xFFE9E6DF),
         onBackground = Color(0xFF111111),
-        onSurface = Color(0xFFF5F5F2),
-        onSurfaceVariant = Color(0xFFB9B9B2),
+        onSurface = Color(0xFF111111),
+        onSurfaceVariant = Color(0xFF5F5F5A),
         outline = Color(0xFF111111),
         cardRadius = 2.dp,
         sectionLabelCaps = true,

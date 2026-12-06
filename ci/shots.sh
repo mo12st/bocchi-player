@@ -428,6 +428,9 @@ shot_expect shots/04f_arabic_library.png "الألبومات" 'tap_text "الم�
 tap_text "استكشف" || tap_text "Explore" || true
 sleep 10
 shot_expect shots/04g_arabic_explore.png "YouTube" 'tap_text "استكشف"; sleep 6'
+# Whatever the check thinks, keep the frame: the source control under the search
+# field is the thing being looked at, and it does not say "YouTube" in Arabic.
+adb exec-out screencap -p > shots/04g_arabic_explore_always.png
 tap_text "الرئيسية" || tap_text "Home" || true
 sleep 4
 tap_mini_player "Afterglow" || true

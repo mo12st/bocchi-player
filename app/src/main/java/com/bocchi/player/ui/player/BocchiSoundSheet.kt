@@ -36,6 +36,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
@@ -50,6 +51,7 @@ import kotlin.math.min
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bocchi.player.R
 import com.bocchi.player.data.model.EightD
+import com.bocchi.player.playback.audio.hasRotationSensor
 import com.bocchi.player.data.settings.AppSettings
 import com.bocchi.player.playback.EqLayout
 import com.bocchi.player.playback.SoundPresets
@@ -114,6 +116,17 @@ fun BocchiSoundSheet(onDismiss: () -> Unit) {
                     selected = eightD + 1,
                     onSelect = { index -> AppSettings.setEightDMode(if (index == 0) EightD.OFF else index - 1) },
                 )
+                // 360 needs the phone's own rotation to do anything at all. A
+                // phone without it is told so here, rather than being left with a
+                // mode that looks chosen and does nothing.
+                if (eightD == EightD.SPATIAL_360 && !hasRotationSensor(LocalContext.current)) {
+                    Text(
+                        text = stringResource(R.string.eight_d_360_no_sensor),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 6.dp),
+                    )
+                }
 
                 GroupHeader(stringResource(R.string.sound_group_presets))
                 ChipRow(
@@ -192,6 +205,7 @@ private fun eightDModeLabel(mode: Int): String = when (mode) {
     EightD.ARC -> stringResource(R.string.eight_d_arc)
     EightD.FIGURE_EIGHT -> stringResource(R.string.eight_d_figure_eight)
     EightD.DRIFT -> stringResource(R.string.eight_d_drift)
+    EightD.SPATIAL_360 -> stringResource(R.string.eight_d_360)
     else -> stringResource(R.string.sound_preset_off)
 }
 

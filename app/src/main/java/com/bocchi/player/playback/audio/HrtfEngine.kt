@@ -49,6 +49,18 @@ class HrtfEngine(
     private var elevation = 0f
     private var azimuth = 0f
 
+    /**
+     * Where the listener's head is, in degrees, for [EightD.SPATIAL_360].
+     *
+     * Written from the sensor thread and read on the audio thread, so it is
+     * volatile rather than locked: a sample of the head's angle that is one
+     * block stale is inaudible, and a lock here would block the audio thread on
+     * a sensor callback. Null until there is a fix, and the mode then holds the
+     * source in front rather than guessing.
+     */
+    @Volatile
+    var headAzimuth: Float? = null
+
     /** How often the response pair is recomputed, in samples. */
     private val updateInterval = max(8, sampleRate / 1500)
     private var sinceUpdate = updateInterval
@@ -235,6 +247,14 @@ class HrtfEngine(
         if (!force) {
             val seconds = time.toDouble() / sampleRate
             when (mode) {
+                // 360: the room does not move, the head does. The source sits
+                // where the tracker says it is relative to the head, so turning
+                // the phone slides the sound across the ears instead of carrying
+                // it along.
+                EightD.SPATIAL_360 -> {
+                    azimuth = headAzimuth ?: 0f
+                    elevation = 0f
+                }
                 // In front, a step back, breathing very slightly so it is not
                 // a frozen point.
                 EightD.OUTSIDE -> {

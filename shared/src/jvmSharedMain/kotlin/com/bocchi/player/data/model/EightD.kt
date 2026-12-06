@@ -34,7 +34,16 @@ object EightD {
     /** A slow, uneven wander, the way someone moves about a room. */
     const val DRIFT = 7
 
-    const val COUNT = 8
+    /**
+     * 360: the source stands still in the room and the phone's own rotation is
+     * the listener's head. Turning the phone turns the head, so the sound stays
+     * where it was put instead of following the screen — the way a pair of 360
+     * headphones behaves. The only mode whose direction comes from outside the
+     * engine; see HeadTracker.
+     */
+    const val SPATIAL_360 = 8
+
+    const val COUNT = 9
 
     fun isMode(value: Int): Boolean = value in 0 until COUNT
 }

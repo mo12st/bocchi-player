@@ -171,6 +171,15 @@ object LyricsTranslation {
         val slots = flatten(lines)
         if (slots.isEmpty()) return Result.Unavailable
         if (target.equals(MASRI_CODE, ignoreCase = true)) return translateMasri(trackId, lines, slots)
+        // With his own key the model answers in whatever language he picked, not
+        // only Egyptian: it reads the song and writes it as a song in that
+        // language, instead of Google translating it line by line. Without a key,
+        // or if the model fails, the free path below still answers — so this is
+        // an upgrade where it works, never a gate.
+        if (geminiKey()?.isNotBlank() == true) {
+            val byModel = translateMasri(trackId, lines, slots, target)
+            if (byModel is Result.Translated) return byModel
+        }
         val cacheKey = cacheKey(trackId, target, slots)
         val cached = memory.get(cacheKey) ?: readCache(cacheKey)?.also {
             memory.put(cacheKey, it)
@@ -296,9 +305,18 @@ object LyricsTranslation {
         trackId: String,
         lines: List<LyricLine>,
         slots: List<TextSlot>,
+        target: String = MASRI_CODE,
     ): Result {
-        if (mostlyArabic(slots)) return Result.SameLanguage("ar")
-        val key = cacheKey(trackId, if (geminiKey()?.isNotBlank() == true) "masri-gemini-v2" else "masri-llm-v2", slots)
+        val egyptian = target.equals(MASRI_CODE, ignoreCase = true)
+        // An Arabic song asked for in Egyptian is already there; asked for in
+        // Spanish it is not, and the model has real work to do.
+        if (egyptian && mostlyArabic(slots)) return Result.SameLanguage("ar")
+        val variant = when {
+            !egyptian -> "model-$target-v1"
+            geminiKey()?.isNotBlank() == true -> "masri-gemini-v2"
+            else -> "masri-llm-v2"
+        }
+        val key = cacheKey(trackId, variant, slots)
         readMasri(key)?.takeIf { it.size == slots.size }?.let { texts ->
             return Result.Translated(rebuild(lines, slots, texts), "und", fromCache = true)
         }
@@ -318,7 +336,7 @@ object LyricsTranslation {
         if (current.isNotEmpty()) chunks += current
         val out = ArrayList<String>()
         for (chunk in chunks) {
-            val answer = askMasri(chunk.map { it.text })
+            val answer = askMasri(chunk.map { it.text }, target)
             if (answer == null) return if (networkFailure) Result.Network else Result.Unavailable
             out += answer
         }
@@ -335,10 +353,13 @@ object LyricsTranslation {
         line.replace(glossRegex, "").trim().ifBlank { line.trim() }
 
     /** One request for these lines, retried once after a refusal or the rate limit. */
-    private suspend fun askMasri(texts: List<String>): List<String>? {
+    private suspend fun askMasri(texts: List<String>, target: String = MASRI_CODE): List<String>? {
         // With the user's own key the model is Gemini; if it fails (bad key, quota),
         // the free endpoint answers instead rather than the song staying untranslated.
-        askGemini(texts)?.let { return it }
+        askGemini(texts, target)?.let { return it }
+        // The free endpoint only speaks Egyptian; another language is the free
+        // path's own job, so it is not attempted here.
+        if (!target.equals(MASRI_CODE, ignoreCase = true)) return null
         repeat(2) {
             when (val reply = masriRequest(texts)) {
                 is MasriReply.Lines -> return reply.lines
@@ -364,6 +385,41 @@ object LyricsTranslation {
     var geminiKey: () -> String? = { null }
 
     private const val GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent"
+
+    private fun modelPrompt(texts: List<String>, target: String = MASRI_CODE): String =
+        if (target.equals(MASRI_CODE, ignoreCase = true)) masriPrompt(texts) else songPrompt(texts, target)
+
+    /** What to call [tag] in a prompt: its English name and the tag itself. */
+    private fun languageLabel(tag: String): String {
+        val name = TRANSLATION_LANGUAGES.firstOrNull { it.code.equals(tag, ignoreCase = true) }?.fallbackName
+        return if (name.isNullOrBlank()) tag else "$name ($tag)"
+    }
+
+    /**
+     * The same instruction as [masriPrompt], written for any language: read the
+     * song, then sing it again in [target] rather than translating its words.
+     */
+    private fun songPrompt(texts: List<String>, target: String): String {
+        val n = texts.size
+        val label = languageLabel(target)
+        return buildString {
+            append("You are a gifted translator and lyricist. Below are ").append(n)
+            append(" numbered lines of ONE song (in any language, possibly mixed). ")
+            append("First read the whole song and feel it: the story, who is singing to whom, the mood and the emotion underneath. ")
+            append("Then rewrite each line as a moving, poetic line in ").append(label)
+            append(", the way a real song in that language would carry that feeling: ")
+            append("strong imagery, natural rhythm, short singable phrasing, rhyme or echo between lines where it comes naturally. ")
+            append("Write in the script that language is actually written in. ")
+            append("Convey the MEANING and the EMOTION, never the words one by one. Do not go through a word-for-word gloss; understand the original line, then say it. ")
+            append("Map metaphors and idioms to an image or expression in ").append(label)
+            append(" that hits the same feeling. A flat explanation or a literal gloss is wrong. ")
+            append("Names and set hook phrases may stay in Latin letters when a fan would sing them that way. ")
+            append("Line i of your answer must match line i of the song: exactly ").append(n)
+            append(" strings, never merge, split, skip or reorder. Reply with ONLY a JSON array of exactly ").append(n)
+            append(" strings, no other text. One clean poetic line per source line. NEVER add square brackets, parentheses, glosses, explanations or notes of any kind.\n\n")
+            texts.forEachIndexed { i, t -> append(i + 1).append(". ").append(t).append('\n') }
+        }
+    }
 
     private fun masriPrompt(texts: List<String>): String {
         val n = texts.size
@@ -458,11 +514,11 @@ object LyricsTranslation {
         return parsed.takeIf { it.size == expected && it.none(String::isBlank) }
     }
 
-    private suspend fun askGemini(texts: List<String>): List<String>? {
+    private suspend fun askGemini(texts: List<String>, target: String = MASRI_CODE): List<String>? {
         val key = geminiKey()?.trim().orEmpty()
         if (key.isEmpty()) return null
         repeat(2) {
-            val (reply, _) = geminiCall(key, masriPrompt(texts))
+            val (reply, _) = geminiCall(key, modelPrompt(texts, target))
             if (reply == null) return null
             parseMasriArray(reply, texts.size)?.let { return it }
         }

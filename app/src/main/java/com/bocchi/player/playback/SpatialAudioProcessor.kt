@@ -49,6 +49,14 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
             hrtf = null
         }
 
+    /**
+     * Where the listener's head is, in degrees, while 360 is the mode. Written
+     * from the sensor thread and read on the audio thread; null when nothing is
+     * tracking, which holds the source in front.
+     */
+    @Volatile
+    var headYaw: Float? = null
+
     /** Whether either shape of this processor is doing anything to the block. */
     /** Named away from isActive: the AudioProcessor base class already has one. */
     val shapesOutput: Boolean get() = enabled || EightD.isMode(eightDMode)
@@ -129,6 +137,7 @@ class SpatialAudioProcessor : BaseAudioProcessor() {
                     hrtfMode = eightD
                     engine = null
                 }
+                hrtf?.headAzimuth = headYaw
                 hrtf?.process(block)
                 return
             }

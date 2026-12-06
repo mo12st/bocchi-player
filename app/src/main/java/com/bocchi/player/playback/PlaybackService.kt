@@ -77,6 +77,7 @@ import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.guava.future
 import com.bocchi.player.playback.audio.DspChain
+import com.bocchi.player.playback.audio.HeadTracker
 import com.bocchi.player.playback.cast.CastController
 import com.bocchi.player.playback.cast.CastPlayback
 import com.bocchi.player.playback.cast.CastSink
@@ -111,6 +112,7 @@ import com.bocchi.player.data.lyrics.EmbeddedLyrics
 import com.bocchi.player.data.lyrics.LyricLine
 import com.bocchi.player.data.lyrics.LyricsRepository
 import com.bocchi.player.data.lyrics.LyricsSource
+import com.bocchi.player.data.model.EightD
 import com.bocchi.player.data.model.NOTIFICATION_ART_PX
 import com.bocchi.player.data.model.PlaybackSourceType
 import com.bocchi.player.data.model.QueueEntryIdentity
@@ -674,6 +676,19 @@ class PlaybackService : MediaLibraryService() {
      */
     private val spatialAudioProcessorA = SpatialAudioProcessor()
     private val spatialAudioProcessorB = SpatialAudioProcessor()
+
+    /**
+     * The phone's own rotation, for the 360 mode only. Created on first use and
+     * never while another mode is on: a sensor listener that nobody reads is a
+     * battery cost for nothing. Both processors get every angle because the
+     * chain swaps between them across a track change.
+     */
+    private var tracker: HeadTracker? = null
+
+    private fun headTracker(): HeadTracker = tracker ?: HeadTracker(this) { yaw ->
+        spatialAudioProcessorA.headYaw = yaw
+        spatialAudioProcessorB.headYaw = yaw
+    }.also { tracker = it }
     private val soundPresetsProcessorA = SoundPresetsProcessor()
     private val soundPresetsProcessorB = SoundPresetsProcessor()
     private val equalizerProcessorA = EqualizerProcessor()
@@ -8272,6 +8287,18 @@ class PlaybackService : MediaLibraryService() {
         val mode = AppSettings.eightDMode.value
         spatialAudioProcessorA.eightDMode = mode
         spatialAudioProcessorB.eightDMode = mode
+        // 360 is the only mode that listens to the phone. It recentres as it
+        // starts, so the sound is in front of him rather than wherever the phone
+        // happened to be pointing when he picked it, and it lets go of the
+        // sensor as soon as another mode is chosen.
+        if (mode == EightD.SPATIAL_360) {
+            headTracker().recentre()
+            headTracker().start()
+        } else {
+            tracker?.stop()
+            spatialAudioProcessorA.headYaw = null
+            spatialAudioProcessorB.headYaw = null
+        }
     }
 
     /**
@@ -8702,6 +8729,7 @@ class PlaybackService : MediaLibraryService() {
 
 
     override fun onDestroy() {
+        tracker?.stop()
         crossfade?.cancelAutoMixVisual()
         invalidateQueueUndo()
         queueUndoRestoreBatch = null

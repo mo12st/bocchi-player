@@ -1544,6 +1544,8 @@
     <string name="eight_d_arc">Arc</string>
     <string name="eight_d_figure_eight">Figure eight</string>
     <string name="eight_d_drift">Drift</string>
+    <string name="eight_d_360">360</string>
+    <string name="eight_d_360_no_sensor">This phone has no rotation sensor, so 360 holds the sound in front.</string>
     <string name="home_made_for_you">Made for you</string>
     <string name="download_folder">Download folder</string>
     <string name="download_folder_hint">Folder name</string>

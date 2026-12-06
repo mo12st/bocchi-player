@@ -88,7 +88,15 @@ fun PillSegmentedControl(
             .background(trackColor),
     ) {
         val inset = with(density) { TRACK_PADDING.toPx() }
-        val labelPadding = with(density) { LABEL_PADDING.toPx() }
+        // Five tabs have to fit the width the four-tab rows never had to. At
+        // 18dp a side the Arabic five overflowed by about 40dp, so the last tab
+        // was cut at the edge and the row scrolled when it did not need to.
+        // 12dp a side still reads as a tab and buys back the 40dp. Measured
+        // from the Arabic folder page's own dump: the five labels are 642px of
+        // text on a 1080px screen, and 10 x 18px of padding took it over.
+        val labelPadding = with(density) {
+            (if (options.size >= 5) LABEL_PADDING_TIGHT else LABEL_PADDING).toPx()
+        }
         val viewport = constraints.maxWidth.toFloat()
         val room = viewport - inset * 2f
         // Laid out in the order the eye reads it: in Arabic that is the reverse
@@ -240,6 +248,8 @@ private val DARK_PILL = Color(0xFF636366)
 private val TRACK_PADDING = 4.dp
 /** Air either side of a label: past this a segment reads as a word, not a cramped tab. */
 private val LABEL_PADDING = 18.dp
+/** Five tabs, where the row has to fit words rather than air. */
+private val LABEL_PADDING_TIGHT = 12.dp
 private val LABEL_VERTICAL_PADDING = 9.dp
 private val EDGE_FADE = 28.dp
 private const val PILL_DAMPING = 0.8f

@@ -58,7 +58,7 @@ Midnight Ink `#171522`, which is the page rather than black: a lifted base lets 
 on it as a surface instead of a hole. The wordmark is set in Inter Heavy, and its full stop
 is coral. The launcher icon is the same three waves on a Midnight Ink rounded square.
 
-| | |
+| Element | Value |
 |---|---|
 | Coral | `#E8375B` mark, `#FF5B76` the default accent |
 | Midnight Ink | `#171522` |
